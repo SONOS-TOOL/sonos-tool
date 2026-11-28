@@ -1,0 +1,33 @@
+#!/bin/bash
+# Läuft nach dem Kopieren der Dateien – als angemeldeter Benutzer (Installation „Nur für mich“).
+# Richtet alles mit install.sh ein: Python-Umgebung, AirPlay-Brücke, Web-Oberfläche, Menüleiste.
+
+USER_HOME="$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+[ -n "$USER_HOME" ] || USER_HOME="$HOME"
+export HOME="$USER_HOME"
+export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+SRC="$HOME/Library/Application Support/SonosTool/installer-source"
+LOG_DIR="$HOME/Library/Logs/SonosTool"
+LOG="$LOG_DIR/installer.log"
+mkdir -p "$LOG_DIR"
+
+{
+  echo "=== Sonos-Tool-Installation $(date '+%Y-%m-%d %H:%M:%S') ==="
+  /bin/bash "$SRC/install.sh"
+} >"$LOG" 2>&1
+STATUS=$?
+
+if [ $STATUS -eq 0 ]; then
+  exit 0
+fi
+
+# Verständliche Meldung statt nur „Installation fehlgeschlagen“
+REASON="$(grep -A3 'Fehler:' "$LOG" | sed 's/\x1b\[[0-9;]*m//g' | tr '\n' ' ' | sed 's/Fehler: //' | cut -c1-400)"
+[ -n "$REASON" ] || REASON="Unbekannter Fehler."
+/usr/bin/osascript - "$REASON" "$LOG" <<'OSA' >/dev/null 2>&1 &
+on run argv
+	display alert "Sonos-Tool konnte nicht eingerichtet werden" message (item 1 of argv) & return & return & "Details: " & (item 2 of argv) as critical buttons {"OK"}
+end run
+OSA
+exit 1

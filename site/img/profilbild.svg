@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#1238B8"/></linearGradient>
+<radialGradient id="glow" cx="0.5" cy="0.5" r=".55"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<rect width="1024" height="1024" fill="url(#glow)"/>
+<circle cx="512" cy="512" r="390" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="4"/><circle cx="512" cy="512" r="460" fill="none" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="4"/><circle cx="512" cy="512" r="530" fill="none" stroke="#FFFFFF" stroke-opacity="0.075" stroke-width="4"/><circle cx="512" cy="512" r="600" fill="none" stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="4"/><circle cx="512" cy="512" r="670" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="4"/>
+<path fill="#F7F9FC" fill-rule="evenodd" d="M407.65 206H616.35A91.3 91.3 0 0 1 707.65 297.3V714.7A91.3 91.3 0 0 1 616.35 806H407.65A91.3 91.3 0 0 1 316.35 714.7V297.3A91.3 91.3 0 0 1 407.65 206ZM456.57 356a55.43 55.43 0 1 0 110.87 0a55.43 55.43 0 1 0 -110.87 0ZM384.83 597.3a127.17 127.17 0 1 0 254.35 0a127.17 127.17 0 1 0 -254.35 0ZM469.61 597.3a42.39 42.39 0 1 0 84.78 0a42.39 42.39 0 1 0 -84.78 0Z"/>
+</svg>

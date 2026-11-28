@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonos · TV</title>
+<link rel="icon" href="/icon-192.png">
+<!--
+  Fernseh-Oberfläche für den Fire TV (Silk-Browser), bedienbar mit der Fernbedienung:
+    Pfeiltasten  = Feld wählen
+    Mitte / OK   = auslösen
+    Play/Pause   = Play/Pause   ·   Vor-/Rücklauf = nächster / vorheriger Titel
+  Bewusst schlicht: keine Animationen, keine Bilder außer dem Cover, Abfrage nur alle 4 s.
+-->
+<style>
+  :root {
+    --bg: #101010;
+    --panel: #1b1b1b;
+    --text: #f2efe9;
+    --muted: #9c978f;
+    --btn: #262626;
+    --focus: #f2efe9;
+    --focus-text: #101010;
+    --ok: #5cc48a;
+    --warn: #e98a5f;
+    --bar: #333333;
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, "Amazon Ember", Roboto, "Segoe UI", system-ui, sans-serif;
+    font-size: 2.6vh;
+    overflow: hidden;
+    cursor: none;
+  }
+  main {
+    height: 100%;
+    /* TV-Sicherheitsrand: Fernseher schneiden oft ein paar Prozent ab */
+    padding: 5vh 5vw;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5vw;
+    align-items: center;
+  }
+
+  /* --- linke Seite: was läuft --- */
+  .now { display: flex; flex-direction: column; gap: 3vh; min-width: 0; }
+  .room { font-size: 5vh; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+  .state { display: flex; align-items: center; gap: 1.2vh; color: var(--muted); font-size: 2.8vh; }
+  .dot { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); }
+  .dot.err { background: var(--warn); }
+  .track { display: flex; gap: 3vh; align-items: center; background: var(--panel); border-radius: 2.5vh; padding: 3vh; }
+  .art { flex: 0 0 22vh; height: 22vh; border-radius: 1.5vh; background: var(--btn); overflow: hidden;
+         display: flex; align-items: center; justify-content: center; color: var(--muted); }
+  .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .art svg { width: 9vh; height: 9vh; }
+  .meta { min-width: 0; }
+  .title { font-size: 4vh; font-weight: 650; margin: 0 0 1vh; line-height: 1.2;
+           overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .artist { font-size: 3vh; color: var(--muted); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .source { display: inline-block; margin-top: 2vh; font-size: 2.3vh; color: var(--muted);
+            border: 0.25vh solid var(--bar); border-radius: 99vh; padding: 0.5vh 2vh; }
+  .error { background: var(--panel); border: 0.3vh solid var(--warn); border-radius: 2vh; padding: 2.5vh 3vh; }
+  .error strong { color: var(--warn); display: block; font-size: 3vh; margin-bottom: 1vh; }
+  .error p { margin: 0; color: var(--muted); }
+
+  /* --- rechte Seite: Bedienung --- */
+  .controls { display: flex; flex-direction: column; gap: 3vh; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4vh; }
+  button {
+    font: inherit; color: var(--text); background: var(--btn);
+    border: 0.5vh solid transparent; border-radius: 2.5vh;
+    height: 17vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vh;
+    outline: none; cursor: none;
+  }
+  button svg { width: 7vh; height: 7vh; }
+  button span { font-size: 2.3vh; color: var(--muted); }
+  /* Fokus muss vom Sofa aus eindeutig sichtbar sein */
+  button.focus, button:focus { background: var(--focus); color: var(--focus-text); border-color: var(--focus); }
+  button.focus span, button:focus span { color: var(--focus-text); }
+  button:disabled { opacity: 0.3; }
+  button.active { border-color: var(--warn); }
+  .vol { background: var(--panel); border-radius: 2.5vh; padding: 3vh; }
+  .vol-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2vh; }
+  .vol-label { color: var(--muted); font-size: 2.8vh; }
+  .vol-value { font-size: 6vh; font-weight: 700; }
+  .vol-value.muted { color: var(--muted); text-decoration: line-through; }
+  .bar { height: 2vh; border-radius: 1vh; background: var(--bar); overflow: hidden; }
+  .bar div { height: 100%; width: 0; background: var(--text); }
+  .hint { color: var(--muted); font-size: 2.1vh; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <section class="now">
+    <div>
+      <h1 class="room" id="room">Sonos</h1>
+      <div class="state"><span class="dot" id="dot"></span><span id="state">verbinde …</span></div>
+    </div>
+    <div class="error" id="error" hidden>
+      <strong id="error-title">Keine Verbindung</strong>
+      <p id="error-hint"></p>
+    </div>
+    <div class="track">
+      <div class="art" id="art">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+      <div class="meta">
+        <p class="title" id="title">–</p>
+        <p class="artist" id="artist">&nbsp;</p>
+        <span class="source" id="source">–</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="grid" id="grid">
+      <button id="prev" data-action="prev">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg><span>Zurück</span>
+      </button>
+      <button id="toggle" data-action="toggle">
+        <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+        <span id="toggle-label">Abspielen</span>
+      </button>
+      <button id="next" data-action="next">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg><span>Weiter</span>
+      </button>
+      <button id="down" data-action="down">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg><span>Leiser</span>
+      </button>
+      <button id="mute" data-action="mute">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="mute-x" d="M17 9l4 6M21 9l-4 6" hidden/><path id="mute-wave" d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
+        <span id="mute-label">Stumm</span>
+      </button>
+      <button id="up" data-action="up">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg><span>Lauter</span>
+      </button>
+    </div>
+    <div class="vol">
+      <div class="vol-head"><span class="vol-label">Lautstärke</span><span class="vol-value" id="vol-value">–</span></div>
+      <div class="bar"><div id="vol-bar"></div></div>
+    </div>
+    <div class="hint">Pfeiltasten wählen · OK drückt · ⏯ auf der Fernbedienung = Play/Pause</div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var show = function (id, on) { if (on) $(id).removeAttribute("hidden"); else $(id).setAttribute("hidden", ""); };
+  var COLS = 3;
+  var buttons = Array.prototype.slice.call(document.querySelectorAll("#grid button"));
+  var focusIndex = 1;          // Start auf Play/Pause
+  var state = null, step = 5, maxVol = 100, timer = null, busy = false;
+
+  // --- Fokus (eigene Steuerung, unabhängig vom Browser-Cursor) ----------------
+  function setFocus(i) {
+    focusIndex = Math.max(0, Math.min(buttons.length - 1, i));
+    for (var k = 0; k < buttons.length; k++) buttons[k].classList.toggle("focus", k === focusIndex);
+    buttons[focusIndex].focus({ preventScroll: true });
+  }
+  function move(dx, dy) {
+    var row = Math.floor(focusIndex / COLS), col = focusIndex % COLS;
+    var rows = Math.ceil(buttons.length / COLS);
+    col = Math.max(0, Math.min(COLS - 1, col + dx));
+    row = Math.max(0, Math.min(rows - 1, row + dy));
+    var target = row * COLS + col;
+    // deaktivierte Felder (z. B. Weiter bei Radio) überspringen
+    var guard = 0;
+    while (buttons[target] && buttons[target].disabled && guard++ < COLS) {
+      target += dx || 1;
+      if (target < row * COLS || target >= (row + 1) * COLS) return;
+    }
+    if (buttons[target]) setFocus(target);
+  }
+
+  // --- Server -----------------------------------------------------------------
+  function api(path, body) {
+    var opts = body === undefined ? { cache: "no-store" } :
+      { method: "POST", headers: { "Content-Type": "application/json", "X-Sonos-Tool": "1" }, body: JSON.stringify(body) };
+    return fetch("/api/" + path, opts).then(function (res) {
+      return res.json().then(function (data) { if (!data.ok) throw data; return data; });
+    }, function () {
+      throw { error: "Server nicht erreichbar", hint: "Läuft die Web-Oberfläche (sonos web status)? Ist der Fire TV im selben WLAN?" };
+    });
+  }
+
+  function showError(e) {
+    $("error-title").textContent = e.error || "Fehler";
+    $("error-hint").textContent = e.hint || "";
+    show("error", true);
+    $("dot").className = "dot err";
+    $("state").textContent = "Fehler";
+  }
+
+  function render(data) {
+    show("error", false);
+    var s = data.status; state = s; step = data.step; maxVol = data.volume_max;
+    var playing = s.state === "PLAYING" || s.state === "TRANSITIONING";
+    $("room").textContent = s.name;
+    $("dot").className = "dot" + (playing ? " on" : "");
+    $("state").textContent = s.state_label;
+    show("icon-play", !playing); show("icon-pause", playing);
+    $("toggle-label").textContent = playing ? "Pause" : "Abspielen";
+    $("title").textContent = s.title || (playing ? "Unbekannter Titel" : "Nichts wird gespielt");
+    $("artist").textContent = s.artist || s.album || " ";
+    $("source").textContent = s.source;
+
+    var art = $("art"), img = art.querySelector("img");
+    if (s.album_art && (!img || img.getAttribute("src") !== s.album_art)) {
+      var el = new Image();
+      el.onload = function () { art.innerHTML = ""; art.appendChild(el); };
+      el.src = s.album_art;
+    }
+
+    $("prev").disabled = !s.can_skip; $("next").disabled = !s.can_skip;
+    $("up").disabled = s.volume >= maxVol; $("down").disabled = s.volume <= 0;
+    $("vol-value").textContent = s.volume;
+    $("vol-value").classList.toggle("muted", s.muted);
+    $("vol-bar").style.width = Math.round(s.volume / 100 * 100) + "%";
+    $("mute").classList.toggle("active", s.muted);
+    $("mute-label").textContent = s.muted ? "Ton an" : "Stumm";
+    show("mute-x", s.muted); show("mute-wave", !s.muted);
+    if (buttons[focusIndex].disabled) setFocus(1);
+  }
+
+  function refresh() {
+    if (busy) return;
+    api("status").then(render, showError);
+  }
+
+  function run(action) {
+    var map = {
+      toggle: ["toggle", {}], next: ["next", {}], prev: ["prev", {}], mute: ["mute", {}],
+      up: ["volume", { delta: step }], down: ["volume", { delta: -step }]
+    };
+    var m = map[action]; if (!m) return;
+    var btn = $(action);
+    if (btn && btn.disabled) return;
+    busy = true;
+    api(m[0], m[1]).then(render, showError).then(function () { busy = false; });
+  }
+
+  // --- Fernbedienung ----------------------------------------------------------
+  document.addEventListener("keydown", function (e) {
+    var k = e.key, c = e.keyCode;
+    var handled = true;
+    if (k === "ArrowLeft" || c === 37) move(-1, 0);
+    else if (k === "ArrowRight" || c === 39) move(1, 0);
+    else if (k === "ArrowUp" || c === 38) move(0, -1);
+    else if (k === "ArrowDown" || c === 40) move(0, 1);
+    else if (k === "Enter" || c === 13 || c === 23) run(buttons[focusIndex].getAttribute("data-action"));
+    else if (k === "MediaPlayPause" || c === 179 || c === 85) run("toggle");
+    else if (k === "MediaTrackNext" || k === "MediaFastForward" || c === 176 || c === 228 || c === 90) run("next");
+    else if (k === "MediaTrackPrevious" || k === "MediaRewind" || c === 177 || c === 227 || c === 89) run("prev");
+    else handled = false;
+    if (handled) e.preventDefault();
+  });
+  // Mausklick (z. B. am Rechner) soll auch gehen
+  buttons.forEach(function (b, i) {
+    b.addEventListener("click", function (e) { e.preventDefault(); setFocus(i); run(b.getAttribute("data-action")); });
+  });
+
+  function start() { stop(); refresh(); timer = setInterval(refresh, 4000); }
+  function stop() { if (timer) clearInterval(timer); timer = null; }
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); else start(); });
+  setFocus(focusIndex);
+  start();
+})();
+</script>
+</body>
+</html>

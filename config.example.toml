@@ -1,0 +1,58 @@
+# Konfiguration für sonos-tool
+# Ort: ~/.config/sonos-tool/config.toml  (wird von install.sh angelegt)
+# Änderungen gelten sofort für `sonos …`; Web-Oberfläche und Brücke
+# danach neu starten:  sonos web restart  /  sonos bridge restart
+
+[speaker]
+# Raumname wie in der Sonos-App (z. B. "Wohnzimmer"). Leer = erster gefundener.
+name = ""
+# Fallback, falls die automatische Suche nichts findet (z. B. "192.168.178.50").
+# Tipp: Gib dem Play:1 im Router eine feste IP.
+ip = ""
+# true = gar nicht erst suchen, immer direkt die IP oben nehmen (schneller).
+prefer_ip = false
+# Sekunden für die automatische Suche im Netz.
+discovery_timeout = 5
+
+[volume]
+# Obergrenze, die `sonos vol` und die Web-Oberfläche nie überschreiten.
+max = 70
+# Schrittweite für `sonos vol +` / `sonos vol -` und die +/- Buttons.
+step = 5
+# AirPlay: Bei jeder neuen Verbindung startet der Play:1 mit dieser Lautstärke, egal wie
+# laut iPhone/Mac gerade stehen (0 = aus). Danach regeln iPhone/Mac wie gewohnt.
+airplay_start = 0
+# Volle iPhone/Mac-Lautstärke entspricht diesem Wert am Play:1, darunter anteilig
+# (100 = keine Umrechnung).
+airplay_max = 100
+
+[web]
+# "auto" = nur auf der WLAN-Adresse des Macs lauschen.
+# "0.0.0.0" = alle Netzwerkkarten (Zugriff trotzdem nur aus privaten Netzen).
+host = "auto"
+port = 8080
+
+[bridge]
+# Puffer in ms "RTP:HTTP". RTP = AirPlay-Puffer, HTTP = Stille, die der Play:1 vor der
+# Musik abspielt (verlängert jeden Start). 500:300 = so kurz wie sinnvoll.
+# Stottert es direkt nach dem Start: "500:1000". Allgemeine Aussetzer: "1000:2000".
+latency = "500:300"
+# Audioformat zum Play:1. "wav" = verlustfrei UND schneller Start (~2 s).
+# Achtung: Bei "flac" puffert der Play:1 über 10 Sekunden, bevor er spielt
+# (gemessen am 27.11.2026). "mp3:320" / "aac:256" zeigen zusätzlich Titelinfos.
+codec = "wav"
+# Wie der Play:1 den Stream behandelt: "track" (schnellster Start, ~1,5 s),
+# "broadcast" (wie ein Live-Sender, ~3–4 s) oder "radio".
+stream_type = "track"
+# Rauschschutz: Setzt der Play:1 nach einem WLAN-Aussetzer an einer „schiefen“
+# Byte-Position fort (würde bei WAV laut rauschen), schaltet das Tool sofort stumm
+# und lässt den Stream sauber neu abrufen. Für "track" + "wav" Pflicht.
+guard = true
+# Name in der AirPlay-Liste; %s = Sonos-Raumname. AirConnect-Standard: "%s+"
+name_format = "%s (AirPlay)"
+# Netzwerkkarte (z. B. "en0"). Leer = automatisch.
+interface = ""
+# Brücke läuft auf einem anderen Gerät (z. B. Raspberry Pi)? Dann hier dessen Adresse,
+# z. B. "sonospi.local". Menüleiste, iPhone-Seite und `sonos on/off` schalten dann dort.
+# Einrichten am einfachsten mit:  sonos bridge remote sonospi.local
+remote = ""

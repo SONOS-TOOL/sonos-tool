@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Sonos-Tool</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <!-- Nur für den angemeldeten Benutzer: kein Admin-Passwort, Skripte laufen als dieser Benutzer -->
+    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+    <volume-check>
+        <allowed-os-versions><os-version min="13.0"/></allowed-os-versions>
+    </volume-check>
+    <installation-check script="pythonCheck()"/>
+    <script><![CDATA[
+function pythonCheck() {
+    // install.sh nutzt Python 3.11+ von python.org oder Homebrew (nicht /usr/bin/python3:
+    // das ist nur ein Platzhalter für die Xcode-Werkzeuge).
+    var fw = '/Library/Frameworks/Python.framework/Versions/';
+    var versions = ['3.11', '3.12', '3.13', '3.14', '3.15', '3.16', '3.17'];
+    for (var i = 0; i < versions.length; i++) {
+        if (system.files.fileExistsAtPath(fw + versions[i] + '/bin/python3')) return true;
+    }
+    if (system.files.fileExistsAtPath('/opt/homebrew/bin/python3')) return true;
+    if (system.files.fileExistsAtPath('/usr/local/bin/python3')) return true;
+    my.result.type = 'Fatal';
+    my.result.title = 'Python fehlt';
+    my.result.message = 'Sonos-Tool braucht Python 3.11 oder neuer. Lade es von python.org herunter ' +
+        '(python.org/downloads/macos), installiere es und starte diese Installation dann erneut.';
+    return false;
+}
+    ]]></script>
+    <choices-outline>
+        <line choice="default"/>
+    </choices-outline>
+    <choice id="default" title="Sonos-Tool">
+        <pkg-ref id="local.sonos-tool"/>
+    </choice>
+    <pkg-ref id="local.sonos-tool" version="__VERSION__" onConclusion="none">sonos-tool-core.pkg</pkg-ref>
+</installer-gui-script>

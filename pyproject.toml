@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sonos-tool"
+version = "1.0.0"
+description = "Sonos Play:1 ohne Sonos-App steuern: CLI, Web-Oberfläche und AirPlay-Brücke (AirConnect)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "soco>=0.30",
+    "rumps>=0.4; sys_platform == 'darwin'",  # Menüleisten-Symbol
+]
+
+[project.scripts]
+sonos = "sonos_tool.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+sonos_tool = ["static/*", "nowplaying.pl"]

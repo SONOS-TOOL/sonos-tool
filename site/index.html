@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sonos-Tool</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Kostenloses Tool für alte Sonos-Lautsprecher ohne AirPlay: macht Play:1, Play:3, Playbar, Connect und Co. zum AirPlay-Ziel. Für Mac, Raspberry Pi und Linux-Server.">
+<link rel="icon" href="img/profilbild.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: Hero mit dem echten Menüleisten-Fenster zum Anfassen, daneben das iPhone mit derselben Box; dann Geräte, Weg, Funktionen, Installation (Mac | Pi | Server), Spenden, Fragen. */
+:root {
+  --paper: #EEF1F5;
+  --panel: #FFFFFF;
+  --ink: #121A24;
+  --muted: #566272;
+  --line: #D5DCE5;
+  --accent: #1E56F0;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DDE6FF;
+  --warm: #F2A516;
+  --warm-ink: #241600;
+  --ok: #1D8A55;
+  --band: #121A24;
+  --band-fg: #EEF1F5;
+  /* macOS-Farben für das nachgebaute Fenster (System-Farben im hellen Modus) */
+  --pop-bg: rgba(238, 238, 240, .86);
+  --pop-label: rgba(0, 0, 0, .85);
+  --pop-2: rgba(0, 0, 0, .5);
+  --pop-3: rgba(0, 0, 0, .26);
+  --pop-4: rgba(0, 0, 0, .1);
+  --pop-sep: rgba(0, 0, 0, .1);
+  --pop-knob-bg: #FFFFFF;
+  --pop-ctl: rgba(0, 0, 0, .06);
+  --bar-bg: rgba(246, 246, 248, .72);
+  --bar-fg: rgba(0, 0, 0, .85);
+  --wall-1: #9EC5F0; --wall-2: #D9C6F2; --wall-3: #F6D6B8;
+  --phone: #1B1D21;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-mac: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --radius: 14px;
+  --wrap: 1120px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0D1219; --panel: #151C27; --ink: #E7ECF3; --muted: #93A0B1; --line: #263142;
+    --accent: #7097FF; --accent-ink: #08102A; --accent-soft: #1B2A52; --warm: #FFC14A; --warm-ink: #241600; --ok: #4CC98A;
+    --band: #1A2434; --band-fg: #E7ECF3;
+    --pop-bg: rgba(40, 40, 44, .86); --pop-label: rgba(255, 255, 255, .86); --pop-2: rgba(255, 255, 255, .55);
+    --pop-3: rgba(255, 255, 255, .25); --pop-4: rgba(255, 255, 255, .1); --pop-sep: rgba(255, 255, 255, .12);
+    --pop-knob-bg: #1E1E20; --pop-ctl: rgba(255, 255, 255, .1);
+    --bar-bg: rgba(30, 30, 34, .6); --bar-fg: rgba(255, 255, 255, .88);
+    --wall-1: #1F3A66; --wall-2: #3A2659; --wall-3: #5A3A2A;
+    --phone: #000000;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0D1219; --panel: #151C27; --ink: #E7ECF3; --muted: #93A0B1; --line: #263142;
+  --accent: #7097FF; --accent-ink: #08102A; --accent-soft: #1B2A52; --warm: #FFC14A; --warm-ink: #241600; --ok: #4CC98A;
+  --band: #1A2434; --band-fg: #E7ECF3;
+  --pop-bg: rgba(40, 40, 44, .86); --pop-label: rgba(255, 255, 255, .86); --pop-2: rgba(255, 255, 255, .55);
+  --pop-3: rgba(255, 255, 255, .25); --pop-4: rgba(255, 255, 255, .1); --pop-sep: rgba(255, 255, 255, .12);
+  --pop-knob-bg: #1E1E20; --pop-ctl: rgba(255, 255, 255, .1);
+  --bar-bg: rgba(30, 30, 34, .6); --bar-fg: rgba(255, 255, 255, .88);
+  --wall-1: #1F3A66; --wall-2: #3A2659; --wall-3: #5A3A2A;
+  --phone: #000000;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+section { padding-block: clamp(3rem, 7vw, 5.5rem); }
+section + section { border-top: 1px solid var(--line); }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.08; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.4rem, 5.6vw, 4.2rem); font-weight: 800; letter-spacing: -0.03em; }
+h2 { font-size: clamp(1.75rem, 3.6vw, 2.6rem); font-weight: 700; letter-spacing: -0.02em; }
+h3 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+p { margin: 0; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+code, .mono { font-family: var(--font-mono); font-size: 0.9em; }
+.eyebrow { font: 500 0.78rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lead { font-size: 1.12rem; color: var(--muted); max-width: 36em; }
+.section-head { display: grid; gap: 0.75rem; margin-bottom: 2.5rem; max-width: 44em; }
+
+/* Kopfzeile */
+.top { padding-block: 1.1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font: 700 1.05rem/1 var(--font-display); color: var(--ink); text-decoration: none; }
+.brand img { width: 28px; height: 28px; border-radius: 7px; }
+.top nav { display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: center; }
+.top nav a { color: var(--muted); text-decoration: none; font-weight: 500; font-size: 0.95rem; }
+.top nav a:hover { color: var(--ink); }
+
+/* Knöpfe */
+.btn { display: inline-flex; align-items: center; gap: 0.6rem; justify-content: center; padding: 0.85rem 1.3rem; border-radius: 999px; border: 0; cursor: pointer; font: 600 1rem/1 var(--font-body); text-decoration: none; transition: transform .15s ease, filter .15s ease; }
+.btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn-warm { background: var(--warm); color: var(--warm-ink); }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn small { font: 400 0.78rem/1 var(--font-mono); opacity: .75; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; color: var(--muted); font-size: 0.9rem; }
+.meta span { display: inline-flex; gap: 0.4rem; align-items: center; }
+.meta span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+
+/* Hero */
+.hero { padding-block: clamp(1.5rem, 5vw, 3.5rem) clamp(3rem, 7vw, 5.5rem); }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(2rem, 5vw, 4rem); align-items: center; }
+.hero-text { display: grid; gap: 1.35rem; min-width: 0; }
+.hero h1 .accent { color: var(--accent); }
+.models { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.models span { font: 500 0.8rem/1 var(--font-mono); padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+
+/* ===== Nachbau: Mac-Schreibtisch mit Menüleiste und Sonos-Fenster ===== */
+.mac { width: 372px; max-width: 100%; height: 470px; border-radius: 16px; position: relative; overflow: hidden;
+  background: radial-gradient(120% 90% at 0% 0%, var(--wall-1), transparent 60%), radial-gradient(120% 100% at 100% 100%, var(--wall-3), transparent 60%), var(--wall-2);
+  box-shadow: 0 0 0 1px var(--line), 0 30px 60px -30px rgba(18, 26, 36, .5); font-family: var(--font-mac); justify-self: center; }
+.mac-bar { height: 28px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px; background: var(--bar-bg);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: var(--bar-fg); font-size: 13px; font-weight: 500; }
+.mac-bar .left { margin-right: auto; display: flex; gap: 14px; }
+.mac-bar .left b { font-weight: 700; }
+.mac-bar svg { width: 16px; height: 16px; display: block; }
+.mb-icon { width: 30px; height: 22px; border: 0; padding: 0; border-radius: 5px; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.mb-icon[aria-expanded="true"] { background: rgba(127, 127, 127, .28); }
+.mb-icon img { width: 20px; height: 20px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mb-icon img { filter: invert(1); } }
+:root[data-theme="dark"] .mb-icon img { filter: invert(1); }
+.mac-hint { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font: 500 13px/1.4 var(--font-mac); color: var(--bar-fg); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.mac-hint.show { opacity: .8; }
+
+.pop { position: absolute; top: 37px; right: 8px; width: 320px; height: 390px; border-radius: 12px; overflow: hidden;
+  background: var(--pop-bg); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .28), 0 14px 40px rgba(0, 0, 0, .3); color: var(--pop-label); font: 400 13px/1 var(--font-mac);
+  transform-origin: 293px -8px; transition: transform .2s cubic-bezier(.2, .9, .3, 1.2), opacity .15s; }
+.pop.closed { transform: scale(.4); opacity: 0; pointer-events: none; }
+.pop-arrow { position: absolute; top: 30px; right: 26px; width: 18px; height: 9px; overflow: hidden; transition: opacity .15s; }
+.pop-arrow::before { content: ""; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; transform: rotate(45deg); background: var(--pop-bg); border-radius: 2px; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .2); }
+.pop-arrow.closed { opacity: 0; }
+.pop > * { position: absolute; }
+.pop-grad { inset: 0; opacity: 0; transition: opacity .6s ease; }
+.pop .dot { left: 16px; top: 19px; width: 7px; height: 7px; border-radius: 50%; background: var(--pop-3); }
+.pop .dot.on { background: var(--pop-label); }
+.pop .head { left: 29px; top: 13px; width: 190px; height: 18px; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop .ap { left: 212px; top: 15px; width: 48px; font-size: 11px; line-height: 15px; text-align: right; color: var(--pop-2); }
+.tg { border: 0; padding: 0; cursor: pointer; border-radius: 999px; background: var(--pop-3); transition: background .2s; }
+.tg::after { content: ""; position: absolute; top: 2px; left: 2px; width: calc(var(--h) - 4px); height: calc(var(--h) - 4px); border-radius: 50%; background: var(--pop-knob-bg); transition: transform .2s ease; }
+.tg[aria-checked="true"] { background: var(--pop-label); }
+.tg[aria-checked="true"]::after { transform: translateX(calc(var(--w) - var(--h))); }
+.pop .tg-power { left: 268px; top: 12px; width: 36px; height: 20px; --w: 36px; --h: 20px; }
+.pop .tg-loud { left: 86px; top: 282px; width: 32px; height: 18px; --w: 32px; --h: 18px; }
+.pop .cover-box { left: 16px; top: 44px; width: 64px; height: 64px; border-radius: 10px; background: var(--pop-4); display: grid; place-items: center; color: var(--pop-2); overflow: hidden; }
+.pop .cover-box img { width: 100%; height: 100%; display: block; }
+.pop .cover-box svg { width: 26px; height: 26px; }
+.pop .texts, .pop .skel { left: 92px; top: 44px; width: 212px; height: 64px; transition: opacity .25s; }
+.pop .texts > div { position: absolute; left: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop .t1 { top: 3px; font-size: 14px; font-weight: 600; line-height: 19px; }
+.pop .t2 { top: 23px; font-size: 12px; line-height: 16px; color: var(--pop-2); }
+.pop .t3 { top: 42px; font-size: 11px; line-height: 15px; color: var(--pop-3); }
+.pop .skel { opacity: 0; }
+.pop .skel i { position: absolute; left: 0; height: 10px; border-radius: 5px; background: var(--pop-4); }
+.pop .skel.on { opacity: 1; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.ib { border: 0; padding: 0; background: transparent; color: var(--pop-label); display: grid; place-items: center; cursor: pointer; border-radius: 6px; }
+.ib:active { opacity: .55; }
+.ib:disabled { opacity: .3; cursor: default; }
+.ib.sec { color: var(--pop-2); }
+.pop .prev { left: 78px; top: 118px; width: 44px; height: 34px; }
+.pop .play { left: 136px; top: 115px; width: 48px; height: 40px; }
+.pop .next { left: 198px; top: 118px; width: 44px; height: 34px; }
+.pop .prev svg, .pop .next svg { width: 22px; height: 15px; }
+.pop .play svg { width: 22px; height: 24px; }
+.pop .spk { left: 16px; top: 163px; width: 16px; height: 16px; color: var(--pop-2); }
+.rng { -webkit-appearance: none; appearance: none; margin: 0; padding: 0; height: 22px; background: transparent; cursor: pointer; --f: 0; }
+.rng::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--pop-label) calc(10px + (100% - 20px) * var(--f)), var(--pop-4) 0); }
+.rng::-webkit-slider-thumb { -webkit-appearance: none; width: 21px; height: 14px; margin-top: -5px; border-radius: 7px; background: #FFFFFF; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .2), 0 1px 3px rgba(0, 0, 0, .3); }
+.rng::-moz-range-track { height: 4px; border-radius: 2px; background: var(--pop-4); }
+.rng::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--pop-label); }
+.rng::-moz-range-thumb { width: 21px; height: 14px; border: 0; border-radius: 7px; background: #FFFFFF; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .2), 0 1px 3px rgba(0, 0, 0, .3); }
+.rng:disabled { opacity: .4; cursor: default; }
+.pop .vol { left: 38px; top: 160px; width: 234px; }
+.val { width: 28px; text-align: right; font-size: 12px; font-weight: 500; line-height: 16px; font-variant-numeric: tabular-nums; }
+.pop .vol-v { left: 276px; top: 163px; }
+.sep { left: 16px; width: 288px; height: 1px; background: var(--pop-sep); }
+.pop .lbl { font-size: 12px; line-height: 16px; }
+.pop .lbl.b { font-weight: 600; }
+.pop .lbl.s { color: var(--pop-2); }
+.pop .eq { left: 64px; width: 208px; }
+.ticks { left: 74px; width: 188px; height: 2px; display: flex; justify-content: space-between; pointer-events: none; }
+.ticks i { width: 2px; height: 2px; border-radius: 1px; background: var(--pop-3); }
+.pop .preset { left: 154px; top: 279px; width: 150px; height: 24px; }
+.pop .preset select { -webkit-appearance: none; appearance: none; width: 100%; height: 100%; border: 0; border-radius: 6px; padding: 0 22px 0 9px; background: var(--pop-ctl);
+  color: var(--pop-label); font: 400 11px/24px var(--font-mac); cursor: pointer; box-shadow: 0 .5px 0 rgba(0, 0, 0, .08); }
+.pop .preset select:disabled { opacity: .4; }
+.pop .preset svg { position: absolute; right: 7px; top: 7px; width: 7px; height: 10px; pointer-events: none; color: var(--pop-label); }
+.pop .macbtn { left: 196px; top: 324px; width: 108px; height: 24px; border: 0; border-radius: 6px; background: var(--pop-ctl); color: var(--pop-label);
+  font: 400 11px/24px var(--font-mac); cursor: pointer; box-shadow: 0 .5px 0 rgba(0, 0, 0, .08); }
+.pop .macbtn:active { filter: brightness(.9); }
+.pop .macbtn:disabled { opacity: .4; cursor: default; }
+.pop .foot { top: 362px; width: 32px; height: 24px; }
+.pop .foot svg { width: 17px; height: 17px; }
+.mac-more { position: absolute; top: 0; left: 0; min-width: 160px; padding: 5px; border-radius: 9px; background: var(--pop-bg); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+  box-shadow: 0 0 0 .5px rgba(0, 0, 0, .28), 0 8px 24px rgba(0, 0, 0, .3); font: 13px/1 var(--font-mac); color: var(--pop-label); z-index: 5; }
+.mac-more button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 5px 9px; border-radius: 5px; cursor: pointer; }
+.mac-more button:hover { background: var(--accent); color: #FFFFFF; }
+.demo-note { margin-top: 0.8rem; min-height: 2.8em; font-size: 0.88rem; color: var(--muted); text-align: center; max-width: 372px; justify-self: center; }
+.demo-note b { color: var(--ink); font-weight: 600; }
+.hero-demo { display: grid; justify-items: center; min-width: 0; }
+
+/* ===== iPhone mit der echten Oberfläche ===== */
+.try-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(2rem, 5vw, 4rem); align-items: center; }
+.try-text { display: grid; gap: 1.2rem; min-width: 0; }
+.try-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.try-list li { display: grid; grid-template-columns: 1.6rem 1fr; gap: 0.4rem; color: var(--muted); }
+.try-list li::before { content: "→"; color: var(--accent); font-weight: 700; }
+.try-list b { color: var(--ink); }
+.phone { width: 300px; flex: none; border-radius: 50px; background: var(--phone); padding: 11px; box-shadow: 0 0 0 1px var(--line), 0 30px 60px -30px rgba(18, 26, 36, .55); justify-self: center; }
+.phone-screen { width: 278px; height: 602px; border-radius: 40px; overflow: hidden; position: relative; background: var(--app-bg); }
+/* Inhalt in echter iPhone-Größe, auf 278 px Breite verkleinert (278 / 390 = 0,7128).
+   Die Seite läuft bis unter die Statusleiste, wie als App vom Home-Bildschirm. */
+.phone-scale { width: 390px; height: 844px; transform: scale(.7128); transform-origin: 0 0; position: relative; color: var(--app-fg); --app-bg: #232326; --app-fg: #F5F5F7; }
+.phone-screen { --app-bg: #232326; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .phone-scale, :root:not([data-theme="dark"]) .phone-screen { --app-bg: #ECECEE; --app-fg: #1C1C1E; } }
+:root[data-theme="light"] .phone-scale, :root[data-theme="light"] .phone-screen { --app-bg: #ECECEE; --app-fg: #1C1C1E; }
+.phone-status { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 6px 36px 0 50px; font: 600 17px/1 var(--font-mac); pointer-events: none; }
+.phone-status svg { height: 13px; width: auto; }
+.island { position: absolute; top: 11px; left: 50%; width: 126px; height: 37px; margin-left: -63px; border-radius: 20px; background: #000000; z-index: 3; }
+.phone iframe { position: absolute; inset: 0; width: 390px; height: 844px; border: 0; display: block; background: var(--app-bg); }
+.home-bar { position: absolute; bottom: 8px; left: 50%; width: 140px; height: 5px; margin-left: -70px; border-radius: 3px; background: currentColor; opacity: .85; z-index: 2; pointer-events: none; }
+@media (max-width: 340px) { .phone { transform: scale(.88); transform-origin: top center; margin-bottom: -80px; } }
+
+/* Signalweg */
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; }
+.node { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; display: grid; gap: 0.4rem; align-content: start; min-width: 0; }
+.node .eyebrow { color: var(--accent); }
+.node p { color: var(--muted); font-size: 0.95rem; }
+.link { display: grid; place-items: center; padding: 0 0.6rem; min-width: 7rem; }
+.link span { font: 500 0.75rem/1.3 var(--font-mono); color: var(--muted); text-align: center; display: grid; gap: 0.45rem; justify-items: center; }
+.link span::after { content: ""; width: 100%; min-width: 5rem; height: 2px; background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 14px); background-size: 28px 2px; animation: stream 1.2s linear infinite; }
+@keyframes stream { to { background-position: 28px 0; } }
+@keyframes stream-v { to { background-position: 0 28px; } }
+.flow-note { margin-top: 1.5rem; color: var(--muted); max-width: 46em; }
+
+/* Geräte */
+.dev-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.dev-table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.dev-table th, .dev-table td { text-align: left; padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.dev-table tr:last-child td { border-bottom: 0; }
+.dev-table th { font: 500 0.75rem/1.2 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--paper); }
+.dev-table td:first-child { font-weight: 600; }
+.dev-table td small { display: block; color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+.pill { display: inline-block; font: 500 0.75rem/1 var(--font-mono); padding: 0.35rem 0.55rem; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.pill.likely { background: var(--accent-soft); color: var(--accent); }
+.pill.s1 { background: color-mix(in srgb, var(--warm) 22%, transparent); color: color-mix(in srgb, var(--warm) 55%, var(--ink)); }
+.dev-side { display: grid; gap: 1.2rem; }
+.dev-side .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem; display: grid; gap: 0.5rem; }
+.dev-side p { color: var(--muted); font-size: 0.95rem; }
+.table-scroll { overflow-x: auto; min-width: 0; }
+
+/* Funktionen */
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.feature { background: var(--panel); padding: 1.5rem; display: grid; gap: 0.5rem; align-content: start; }
+.feature p { color: var(--muted); font-size: 0.95rem; }
+.feature code { background: var(--paper); padding: 0.1em 0.4em; border-radius: 5px; color: var(--ink); }
+.where { font: 500 0.72rem/1 var(--font-mono); letter-spacing: 0.04em; color: var(--muted); }
+
+/* Installation */
+.tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 2rem; }
+.tab { border: 0; cursor: pointer; padding: 0.7rem 1.1rem; border-radius: 999px; font: 600 0.98rem/1 var(--font-body); background: var(--panel); color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); display: inline-flex; gap: 0.5rem; align-items: center; }
+.tab small { font: 400 0.75rem/1 var(--font-mono); }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--paper); box-shadow: none; }
+.panel-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
+.panel-intro { display: grid; gap: 1rem; min-width: 0; }
+.panel-intro p { color: var(--muted); }
+.steps { display: grid; gap: 1.4rem; counter-reset: step; list-style: none; padding: 0; margin: 0; min-width: 0; }
+.steps li { counter-increment: step; display: grid; gap: 0.45rem; padding-top: 1rem; border-top: 3px solid var(--ink); min-width: 0; }
+.steps li::before { content: "Schritt " counter(step); font: 500 0.75rem/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.steps p { color: var(--muted); }
+.cmd { display: flex; align-items: stretch; background: var(--band); color: var(--band-fg); border-radius: 10px; overflow: hidden; min-width: 0; }
+.cmd code { flex: 1; min-width: 0; padding: 0.75rem 0.9rem; font-size: 0.82rem; line-height: 1.5; overflow-x: auto; white-space: pre; }
+.cmd button { border: 0; cursor: pointer; padding: 0 0.9rem; font: 600 0.8rem/1 var(--font-body); background: color-mix(in srgb, var(--band-fg) 12%, var(--band)); color: var(--band-fg); flex: none; }
+.callout { padding: 1.1rem 1.25rem; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); display: grid; gap: 0.35rem; }
+.callout p { color: var(--muted); font-size: 0.95rem; }
+.req { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.45rem; }
+.req li { display: grid; grid-template-columns: 1.3rem 1fr; color: var(--muted); font-size: 0.95rem; }
+.req li::before { content: "•"; color: var(--accent); font-weight: 700; }
+.req b { color: var(--ink); font-weight: 600; }
+
+/* Passt das? */
+.fit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5rem; }
+.fit ul { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.8rem; }
+.fit li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.5rem; color: var(--muted); }
+.fit li b { color: var(--ink); font-weight: 600; }
+.fit li::before { font-weight: 700; }
+.fit .yes li::before { content: "✓"; color: var(--ok); }
+.fit .no li::before { content: "–"; color: var(--muted); }
+
+/* Spenden */
+.donate { background: var(--band); color: var(--band-fg); border-top: 0 !important; }
+.donate + section { border-top: 0; }
+.donate-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: clamp(2rem, 5vw, 4rem); align-items: center; }
+.donate h2 { color: var(--band-fg); }
+.donate .lead { color: color-mix(in srgb, var(--band-fg) 72%, var(--band)); }
+.donate .eyebrow { color: var(--warm); }
+.jar { background: color-mix(in srgb, var(--band-fg) 7%, var(--band)); border: 1px solid color-mix(in srgb, var(--band-fg) 16%, var(--band)); border-radius: 22px; padding: 1.5rem; display: grid; gap: 1.1rem; min-width: 0; }
+.amounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.amount { border: 1.5px solid color-mix(in srgb, var(--band-fg) 22%, var(--band)); background: transparent; color: var(--band-fg); border-radius: 12px; padding: 0.75rem 0.25rem; cursor: pointer; font: 600 1rem/1.1 var(--font-body); display: grid; gap: 0.2rem; justify-items: center; }
+.amount small { font: 400 0.7rem/1.2 var(--font-mono); color: color-mix(in srgb, var(--band-fg) 60%, var(--band)); }
+.amount[aria-pressed="true"] { background: var(--warm); color: var(--warm-ink); border-color: var(--warm); }
+.amount[aria-pressed="true"] small { color: var(--warm-ink); }
+.pay { display: grid; gap: 0.6rem; }
+.pay .btn { width: 100%; }
+.pay .btn-ghost { color: var(--band-fg); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--band-fg) 25%, var(--band)); }
+.jar-note { font-size: 0.85rem; color: color-mix(in srgb, var(--band-fg) 62%, var(--band)); }
+.unset { font: 400 0.82rem/1.45 var(--font-mono); color: var(--warm); border: 1px dashed var(--warm); border-radius: 10px; padding: 0.7rem 0.8rem; }
+
+/* Fenster nach dem Download */
+.thanks { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; border: 0; border-radius: 24px; padding: 1.75rem;
+  background: var(--band); color: var(--band-fg); box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
+.thanks::backdrop { background: rgba(8, 12, 18, .55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.thanks[open] { display: grid; gap: 1.1rem; animation: pop-in .25s cubic-bezier(.2, .9, .3, 1.15); }
+@keyframes pop-in { from { transform: translateY(12px) scale(.97); opacity: 0; } }
+.thanks h2 { color: var(--band-fg); font-size: 1.9rem; padding-right: 2rem; }
+.thanks .eyebrow { color: var(--warm); }
+.thanks .next { font-size: 0.92rem; color: color-mix(in srgb, var(--band-fg) 72%, var(--band)); background: color-mix(in srgb, var(--band-fg) 7%, var(--band)); border-radius: 12px; padding: 0.8rem 0.9rem; }
+.thanks .next b { color: var(--band-fg); }
+.thanks .ask { color: color-mix(in srgb, var(--band-fg) 80%, var(--band)); }
+.thanks .jar { padding: 0; background: none; border: 0; }
+.thanks .x { position: absolute; top: 1rem; right: 1rem; width: 36px; height: 36px; border: 0; border-radius: 50%; cursor: pointer; font: 400 1.4rem/1 var(--font-body);
+  background: color-mix(in srgb, var(--band-fg) 10%, var(--band)); color: var(--band-fg); }
+.thanks .later { justify-self: center; border: 0; background: none; cursor: pointer; font: 500 0.9rem/1 var(--font-body); color: color-mix(in srgb, var(--band-fg) 65%, var(--band)); text-decoration: underline; text-underline-offset: 3px; padding: 0.4rem; }
+
+/* Fragen */
+.faq { display: grid; max-width: 52em; border-top: 1px solid var(--line); }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary { cursor: pointer; list-style: none; padding: 1.15rem 2rem 1.15rem 0; font: 600 1.05rem/1.35 var(--font-body); position: relative; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; right: 0.2rem; top: 1rem; font: 400 1.4rem/1 var(--font-mono); color: var(--accent); }
+.faq details[open] summary::after { content: "–"; }
+.faq .answer { padding: 0 0 1.3rem; color: var(--muted); display: grid; gap: 0.6rem; }
+
+footer { padding-block: 2.5rem 3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.88rem; }
+.foot { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 2rem; }
+.foot p + p { margin-top: 0.6rem; }
+#impressum { white-space: pre-line; }
+
+@media (max-width: 900px) {
+  .hero-grid, .try-grid, .donate-grid, .fit, .foot, .dev-grid, .panel-grid { grid-template-columns: minmax(0, 1fr); }
+  .features { grid-template-columns: minmax(0, 1fr); }
+  .flow { grid-template-columns: minmax(0, 1fr); }
+  .link { padding: 0.9rem 0; min-width: 0; }
+  .link span::after { width: 2px; min-width: 0; height: 2.2rem; background: repeating-linear-gradient(180deg, var(--accent) 0 8px, transparent 8px 14px); background-size: 2px 28px; animation-name: stream-v; }
+}
+@media (min-width: 901px) and (max-width: 1040px) { .features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .top nav { gap: 0.9rem; } .mac { height: 450px; } .mac-bar .left span { display: none; } }
+@media (max-width: 370px) { .mac { width: 100%; } .pop { right: auto; left: 50%; margin-left: -160px; } }
+</style>
+</head>
+<body>
+
+<script>
+/* ───── Hier eintragen ─────────────────────────────────────────────
+   version / macSize / linuxSize trägt tools/site/build.py automatisch ein.
+   github:    "name/repo" – leer lassen, dann wird es auf github.io automatisch erkannt
+   paypal:    nur der Name aus paypal.me/NAME
+   kofi:      nur der Name aus ko-fi.com/NAME
+   sponsors:  GitHub-Benutzername (github.com/sponsors/NAME)
+   kontakt:   E-Mail oder Link für Rückmeldungen (optional)
+   impressum: Name und Anschrift (in Deutschland Pflicht, sobald um Spenden gebeten wird)
+   Leere Felder werden auf der Seite ausgeblendet. */
+window.SITE = {
+  version: "1.0.0",
+  macSize: "155 KB",
+  linuxSize: "111 KB",
+  mac: "Sonos-Tool.dmg",
+  linux: "sonos-tool-linux.tar.gz",
+  github: "",
+  paypal: "",
+  kofi: "sonostool",
+  sponsors: "",
+  kontakt: "",
+  impressum: ""
+};
+</script>
+<script src="demo/store.js"></script>
+
+<header class="wrap top">
+  <a class="brand" href="#"><img src="img/profilbild.svg" alt="">Sonos-Tool</a>
+  <nav aria-label="Abschnitte">
+    <a href="#ausprobieren">Ausprobieren</a>
+    <a href="#geraete">Geräte</a>
+    <a href="#installieren">Installieren</a>
+    <a href="#spenden">Spenden</a>
+    <a href="#fragen">Fragen</a>
+    <a class="gh-link" href="#" hidden>GitHub</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-text">
+      <p class="eyebrow">Kostenlos · Mac, Raspberry Pi, Linux</p>
+      <h1>Alte Sonos-Lautsprecher können <span class="accent">jetzt AirPlay.</span></h1>
+      <p class="lead">Play:1, Play:3, Playbar, Connect und Co. haben nie AirPlay bekommen. Dieses Tool holt es nach: Der Lautsprecher taucht auf iPhone und Mac als AirPlay-Ziel auf, und du steuerst ihn aus der Menüleiste oder vom Handy, ohne die Sonos-App.</p>
+      <div class="models" aria-label="Unterstützte Modelle">
+        <span>Play:1</span><span>Play:3</span><span>Play:5 (1. Gen.)</span><span>Playbar</span><span>Connect</span><span>Connect:Amp</span><span>ZonePlayer</span>
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#installieren">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m6.5 10 5.5 5.5L17.5 10"/><path d="M5 20h14"/></svg>
+          <span>Zu den Downloads</span>
+        </a>
+        <a class="btn btn-ghost donate-top" href="#spenden">Einen Kaffee spendieren</a>
+      </div>
+      <div class="meta">
+        <span class="v-all">Version 1.0.0 · Mac, Pi und Linux</span>
+        <span>Kein Konto, kein Tracking</span>
+        <span>Alles bleibt im Heimnetz</span>
+      </div>
+    </div>
+
+    <div class="hero-demo">
+      <div class="mac" id="mac" aria-label="Vorschau: das Fenster in der Menüleiste">
+        <div class="mac-bar">
+          <span class="left"><b>Finder</b><span>Ablage</span><span>Bearbeiten</span></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 16a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19.3" r="1.2" fill="currentColor" stroke="none"/></svg>
+          <button class="mb-icon" id="mb-icon" type="button" aria-expanded="true" aria-controls="pop" title="Sonos-Tool">
+            <img id="mb-img" src="img/menubar-on.png" alt="Sonos-Tool">
+          </button>
+          <span id="clock">Sa. 14:32</span>
+        </div>
+        <div class="pop-arrow" id="pop-arrow" aria-hidden="true"></div>
+        <div class="pop" id="pop" role="dialog" aria-label="Sonos-Tool">
+          <div class="pop-grad" id="g0"></div>
+          <div class="pop-grad" id="g1"></div>
+          <span class="dot" id="p-dot"></span>
+          <div class="head" id="p-head">Wohnzimmer · spielt</div>
+          <div class="ap">AirPlay</div>
+          <button class="tg tg-power" id="p-power" type="button" role="switch" aria-checked="true" aria-label="AirPlay-Brücke"></button>
+
+          <div class="cover-box" id="p-cover"></div>
+          <div class="texts" id="p-texts"><div class="t1" id="p-title"></div><div class="t2" id="p-artist"></div><div class="t3" id="p-source"></div></div>
+          <div class="skel" id="p-skel" aria-hidden="true"><i style="top:7px;width:174px"></i><i style="top:27px;width:117px"></i><i style="top:45px;width:138px"></i></div>
+
+          <button class="ib prev" id="p-prev" type="button" title="Zurück" aria-label="Zurück"><svg viewBox="0 0 22 15" fill="currentColor"><path d="M10.4 1.2v12.6L1.2 7.5zM20.8 1.2v12.6l-9.2-6.3z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
+          <button class="ib play" id="p-play" type="button" title="Abspielen/Pause" aria-label="Pause"></button>
+          <button class="ib next" id="p-next" type="button" title="Weiter" aria-label="Weiter"><svg viewBox="0 0 22 15" fill="currentColor"><path d="M1.2 1.2v12.6l9.2-6.3zM11.6 1.2v12.6l9.2-6.3z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
+
+          <svg class="spk" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.5 5.7h2.4L8.6 2.6v10.8L4.9 10.3H2.5a.7.7 0 0 1-.7-.7V6.4a.7.7 0 0 1 .7-.7z"/></svg>
+          <input class="rng vol" id="p-vol" type="range" min="0" max="100" step="1" aria-label="Lautstärke">
+          <div class="val vol-v" id="p-vol-v">13</div>
+          <div class="sep" style="top:194px"></div>
+
+          <div class="lbl b" style="left:16px;top:204px">Klang</div>
+          <div class="lbl s" style="left:16px;top:229px">Bass</div>
+          <input class="rng eq" id="p-bass" type="range" min="-10" max="10" step="1" aria-label="Bass" style="top:226px">
+          <div class="ticks" style="top:243px" aria-hidden="true"></div>
+          <div class="val" id="p-bass-v" style="left:276px;top:229px">+4</div>
+          <div class="lbl s" style="left:16px;top:255px">Höhen</div>
+          <input class="rng eq" id="p-treble" type="range" min="-10" max="10" step="1" aria-label="Höhen" style="top:252px">
+          <div class="ticks" style="top:269px" aria-hidden="true"></div>
+          <div class="val" id="p-treble-v" style="left:276px;top:255px">+3</div>
+          <div class="lbl s" style="left:16px;top:285px">Loudness</div>
+          <button class="tg tg-loud" id="p-loud" type="button" role="switch" aria-checked="true" aria-label="Loudness"></button>
+          <div class="preset">
+            <select id="p-preset" aria-label="Klang-Preset">
+              <option value="neutral">Neutral</option><option value="rock">Rock</option><option value="pop">Pop</option>
+              <option value="hiphop">Hip-Hop</option><option value="elektronisch">Elektronisch</option><option value="jazz">Jazz</option>
+              <option value="klassik">Klassik</option><option value="akustik">Akustik</option><option value="sprache">Sprache / Podcast</option>
+              <option value="bassboost">Bass-Boost</option><option disabled>──────────</option><option value="custom" disabled>Benutzerdefiniert</option>
+            </select>
+            <svg viewBox="0 0 7 10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 3.6 3.5 1 6 3.6M1 6.4 3.5 9 6 6.4"/></svg>
+          </div>
+          <div class="sep" style="top:314px"></div>
+
+          <div class="lbl b" style="left:16px;top:328px">Mac-Ton</div>
+          <div class="lbl s" id="p-mac" style="left:76px;top:328px;width:116px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">MacBook Pro</div>
+          <button class="macbtn" id="p-macbtn" type="button">Auf Play:1 …</button>
+          <div class="sep" style="top:358px"></div>
+
+          <button class="ib sec foot" data-foot="web" style="left:36px" type="button" title="iPhone-Oberfläche öffnen" aria-label="iPhone-Oberfläche öffnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6.5" y="2" width="11" height="20" rx="2.6"/><path d="M10.5 4.6h3" stroke-linecap="round"/></svg></button>
+          <button class="ib sec foot" data-foot="tv" style="left:108px" type="button" title="Fire-TV-Adresse kopieren" aria-label="Fire-TV-Adresse kopieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 20.5h8"/></svg></button>
+          <button class="ib sec foot" data-foot="logs" style="left:180px" type="button" title="Logs anzeigen" aria-label="Logs anzeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2H11"/><path d="M14 2.5V7h4.5M14 2.5 18.5 7v4"/><path d="M8 10h6M8 13.5h3"/><circle cx="16.5" cy="17" r="3"/><path d="m18.7 19.2 2.3 2.3"/></svg></button>
+          <button class="ib sec foot" data-foot="more" style="left:252px" type="button" title="Mehr" aria-label="Mehr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><circle cx="7.6" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="16.4" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+        <div class="mac-more" id="mac-more" hidden><button type="button" id="more-hide">Symbol ausblenden</button></div>
+        <p class="mac-hint" id="mac-hint">Klick oben auf das Lautsprecher-Symbol</p>
+      </div>
+      <p class="demo-note" id="demo-note"><b>Zum Anfassen:</b> Das ist das Fenster aus der Menüleiste, mit Beispieldaten. Alle Regler und Knöpfe funktionieren.</p>
+    </div>
+  </div>
+</section>
+
+<section id="ausprobieren">
+  <div class="wrap try-grid">
+    <div class="try-text">
+      <p class="eyebrow">Ausprobieren</p>
+      <h2>Dieselbe Box, jetzt vom iPhone aus.</h2>
+      <p class="lead">Hier läuft die echte Fernbedienungs-Seite, wie sie auf deinem iPhone erscheint. Sie steuert denselben Beispiel-Lautsprecher wie das Fenster oben.</p>
+      <ul class="try-list">
+        <li><span><b>Lautstärke am iPhone ändern:</b> Der Regler im Mac-Fenster geht mit.</span></li>
+        <li><span><b>Oben „Weiter“ drücken:</b> Titel und Cover wechseln auch auf dem Handy.</span></li>
+        <li><span><b>AirPlay oben ausschalten:</b> Die Musik vom iPhone bricht ab, wie in echt.</span></li>
+      </ul>
+      <p class="lead" style="font-size:1rem">Zu Hause legst du die Seite mit „Zum Home-Bildschirm“ als App ab. Sie funktioniert auch auf Android, am PC und im Browser des Fire TV.</p>
+    </div>
+    <div class="phone" aria-label="Vorschau: iPhone-Fernbedienung">
+      <div class="phone-screen">
+        <div class="phone-scale">
+          <div class="island" aria-hidden="true"></div>
+          <div class="phone-status" aria-hidden="true">
+            <span id="phone-clock">14:32</span>
+            <svg viewBox="0 0 64 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><rect x="38" y="0.5" width="22" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1"/><rect x="40" y="2.5" width="15" height="7" rx="1.5"/><rect x="61.5" y="4" width="1.5" height="4" rx=".7"/></svg>
+          </div>
+          <iframe src="demo/iphone.html" title="iPhone-Fernbedienung (Vorschau)" scrolling="no"></iframe>
+          <div class="home-bar" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="geraete">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Geräte</p>
+      <h2>Für jeden Sonos, der kein AirPlay kann.</h2>
+      <p class="lead">Sonos hat AirPlay 2 nur für neuere Modelle nachgeliefert. Diese Geräte sind leer ausgegangen, klingen aber nach wie vor gut. Mit dem Tool werden sie zum AirPlay-Lautsprecher.</p>
+    </div>
+    <div class="dev-grid">
+      <div class="table-scroll">
+        <table class="dev-table">
+          <thead><tr><th>Modell</th><th>Sonos-App</th><th>Stand</th></tr></thead>
+          <tbody>
+            <tr><td>Play:1</td><td>S1 und S2</td><td><span class="pill ok">getestet</span></td></tr>
+            <tr><td>Play:3</td><td>S1 und S2</td><td><span class="pill likely">sollte laufen</span></td></tr>
+            <tr><td>Play:5<small>1. Generation (bis 2015)</small></td><td>S1</td><td><span class="pill likely">sollte laufen</span></td></tr>
+            <tr><td>Playbar</td><td>S1 und S2</td><td><span class="pill likely">sollte laufen</span></td></tr>
+            <tr><td>Connect<small>Hi-Fi-Anlage ins Netz bringen</small></td><td>S1, neuere auch S2</td><td><span class="pill likely">sollte laufen</span></td></tr>
+            <tr><td>Connect:Amp<small>Verstärker für Passivboxen</small></td><td>S1, neuere auch S2</td><td><span class="pill likely">sollte laufen</span></td></tr>
+            <tr><td>ZonePlayer<small>ZP80, ZP90, ZP100, ZP120</small></td><td>nur S1</td><td><span class="pill s1">ungetestet</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="dev-side">
+        <div class="box">
+          <h3>Warum „sollte laufen“?</h3>
+          <p>Alle Sonos-Geräte sprechen im Heimnetz dieselbe Sprache (UPnP), egal ob S1 oder S2. Darüber laufen sowohl die AirPlay-Brücke als auch die Steuerung. Getestet ist das Tool bisher am Play:1. Läuft es bei dir mit einem anderen Modell? Gib gern Bescheid.</p>
+        </div>
+        <div class="box">
+          <h3>Neuere Modelle</h3>
+          <p>One, One SL, Era, Five, Play:5 (2. Gen.), Beam, Arc, Ray, Playbase, Amp, Port, Move, Roam und die IKEA-Symfonisk-Reihe können AirPlay 2 schon selbst. Die Brücke brauchen sie nicht; Menüleiste und Fernbedienung funktionieren aber auch dort.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="so-gehts">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">So geht's</p>
+      <h2>Ein Rechner übersetzt, der Sonos spielt.</h2>
+      <p class="lead">Die alten Geräte haben kein AirPlay, kein Bluetooth und meist keinen Line-In. Deshalb läuft eine kleine Brücke auf einem Rechner im Heimnetz: deinem Mac, einem Raspberry Pi oder einem Server.</p>
+    </div>
+    <div class="flow">
+      <div class="node">
+        <p class="eyebrow">Sender</p>
+        <h3>iPhone, iPad oder Mac</h3>
+        <p>Im AirPlay-Menü erscheint dein Lautsprecher, zum Beispiel „Wohnzimmer (AirPlay)“.</p>
+      </div>
+      <div class="link" aria-hidden="true"><span>AirPlay</span></div>
+      <div class="node">
+        <p class="eyebrow">Brücke</p>
+        <h3>Mac, Pi oder Server</h3>
+        <p>Läuft unauffällig im Hintergrund und startet von selbst.</p>
+      </div>
+      <div class="link" aria-hidden="true"><span>Stream im WLAN<br>≈ 1,5 s Puffer</span></div>
+      <div class="node">
+        <p class="eyebrow">Lautsprecher</p>
+        <h3>Dein alter Sonos</h3>
+        <p>Spielt ab. Die Lautstärke am iPhone regelt direkt den Sonos.</p>
+      </div>
+    </div>
+    <p class="flow-note">Die Brücke selbst ist das bewährte Open-Source-Projekt AirConnect. Das Tool richtet sie ein, hält sie am Laufen und baut die Bedienung drumherum. Alles bleibt in deinem WLAN.</p>
+  </div>
+</section>
+
+<section id="funktionen">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Was drin ist</p>
+      <h2>Mehr als nur eine Brücke.</h2>
+    </div>
+    <div class="features">
+      <div class="feature"><p class="where">Mac</p><h3>Fenster in der Menüleiste</h3><p>Titel, Cover, Lautstärke, Bass, Höhen und Ein/Aus mit einem Klick. Der Hintergrund nimmt die Farben des Covers an.</p></div>
+      <div class="feature"><p class="where">Mac · Pi · Server</p><h3>Fernbedienung fürs Handy</h3><p>Sieht aus wie das Fenster am Mac und kann dasselbe: Wiedergabe, Lautstärke, Klang und AirPlay ein/aus. Als App auf dem Home-Bildschirm, nur im WLAN.</p></div>
+      <div class="feature"><p class="where">Mac · Pi · Server</p><h3>Feste Startlautstärke</h3><p>Beim Verbinden springt der Lautsprecher nicht auf die volle iPhone-Lautstärke, sondern startet leise.</p></div>
+      <div class="feature"><p class="where">Mac · Pi · Server</p><h3>Klang-Presets</h3><p>Rock, Jazz, Klassik, Podcast, Bass-Boost und mehr. Bass, Höhen und Loudness auch einzeln.</p></div>
+      <div class="feature"><p class="where">Mac · Pi · Server</p><h3>Seite für den Fernseher</h3><p>Im Browser des Fire TV öffnen und mit der Fernbedienung steuern, gut lesbar vom Sofa aus.</p></div>
+      <div class="feature"><p class="where">Mac · Pi · Server</p><h3>Für die Kommandozeile</h3><p><code>sonos vol 30</code>, <code>sonos pause</code>, <code>sonos status</code>. Lässt sich in Kurzbefehle und Siri einbinden.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="installieren">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Installieren</p>
+      <h2>Wo soll die Brücke laufen?</h2>
+      <p class="lead">Am einfachsten auf dem Mac. Soll der Mac nicht dauernd laufen, übernimmt ein Raspberry Pi für rund 3 Watt oder ein Linux-Rechner, der ohnehin an ist.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Installationsweg">
+      <button class="tab" role="tab" id="tab-mac" aria-controls="panel-mac" aria-selected="true" type="button" data-tab="mac">Mac <small>macOS 13+</small></button>
+      <button class="tab" role="tab" id="tab-pi" aria-controls="panel-pi" aria-selected="false" type="button" data-tab="pi">Raspberry Pi</button>
+      <button class="tab" role="tab" id="tab-server" aria-controls="panel-server" aria-selected="false" type="button" data-tab="server">Linux-Server</button>
+    </div>
+
+    <div class="panel-grid" role="tabpanel" id="panel-mac" aria-labelledby="tab-mac">
+      <div class="panel-intro">
+        <h3>Installer für den Mac</h3>
+        <p>Brücke, Menüleisten-Fenster, Handy-Fernbedienung und Autostart in einem. Die Installation dauert Sekunden und braucht kein Admin-Passwort.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary dl-mac" href="Sonos-Tool.dmg" download data-kind="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m6.5 10 5.5 5.5L17.5 10"/><path d="M5 20h14"/></svg><span>Sonos-Tool.dmg laden</span><small class="s-mac">146 KB</small></a>
+        </div>
+        <div class="callout">
+          <h3>„Kann nicht geöffnet werden, nicht überprüft“?</h3>
+          <p>Der Installer ist nicht bei Apple registriert, das kostet 99&nbsp;€ im Jahr. Öffne einmal <b>Systemeinstellungen → Datenschutz &amp; Sicherheit</b> und klicke ganz unten auf <b>„Dennoch öffnen“</b>. Zum Entfernen liegt „Sonos-Tool deinstallieren“ im selben Image.</p>
+        </div>
+      </div>
+      <ol class="steps">
+        <li><h3>Python installieren</h3><p>Python 3.11 oder neuer von <a href="https://www.python.org/downloads/macos/" rel="noopener">python.org</a> installieren. Danach im Finder-Fenster <code>Install Certificates.command</code> doppelklicken.</p></li>
+        <li><h3>Installer öffnen</h3><p>Die <code>.dmg</code> öffnen und „Sonos-Tool installieren“ doppelklicken. Fehlt Python, sagt der Installer das gleich am Anfang.</p></li>
+        <li><h3>Netzwerk erlauben</h3><p>macOS fragt nach dem Zugriff auf das lokale Netzwerk. Jeweils „Erlauben“ klicken. Danach steht dein Lautsprecher im AirPlay-Menü.</p></li>
+      </ol>
+    </div>
+
+    <div class="panel-grid" role="tabpanel" id="panel-pi" aria-labelledby="tab-pi" hidden>
+      <div class="panel-intro">
+        <h3>Raspberry Pi als Dauer-Brücke</h3>
+        <p>Ein Pi 3B+, 4, 5 oder Zero 2 W läuft rund um die Uhr und braucht etwa 3 Watt. Er übernimmt Brücke, Handy-Fernbedienung und Fernseher-Seite; der Mac darf schlafen. Das Menüleisten-Fenster gibt es nur auf dem Mac.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary dl-linux" href="sonos-tool-linux.tar.gz" download data-kind="linux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m6.5 10 5.5 5.5L17.5 10"/><path d="M5 20h14"/></svg><span>Paket für Linux laden</span><small class="s-linux">120 KB</small></a>
+        </div>
+        <ul class="req">
+          <li><span><b>Raspberry Pi OS Lite (64-bit)</b>, Bookworm oder neuer</span></li>
+          <li><span>Am besten per <b>LAN-Kabel</b> am Router, WLAN geht auch</span></li>
+          <li><span>Auch auf dem Mac installiert? Dort einmal <code>sonos bridge remote sonospi.local</code>. Die Menüleiste schaltet dann den Pi.</span></li>
+        </ul>
+      </div>
+      <ol class="steps">
+        <li><h3>Pi einrichten</h3><p>Mit dem <a href="https://www.raspberrypi.com/software/" rel="noopener">Raspberry Pi Imager</a> „Raspberry Pi OS Lite (64-bit)“ auf die Karte schreiben. Unter „Einstellungen“ Hostname <code>sonospi</code>, Benutzer, WLAN und <b>SSH</b> festlegen.</p></li>
+        <li><h3>Verbinden und vorbereiten</h3><p>Im Terminal am Mac <code>ssh benutzer@sonospi.local</code>, dann auf dem Pi:</p><div class="cmd"><code>sudo apt update &amp;&amp; sudo apt install -y python3 python3-venv curl</code><button type="button" class="copy">Kopieren</button></div></li>
+        <li><h3>Sonos-Tool installieren</h3><p>Lädt das Paket von dieser Seite und richtet alles ein:</p><div class="cmd"><code class="oneliner">curl -fsSL …/sonos-tool-linux.tar.gz | tar xz &amp;&amp; ./sonos-tool/install.sh</code><button type="button" class="copy">Kopieren</button></div></li>
+        <li><h3>Beim Booten starten</h3><div class="cmd"><code>sudo loginctl enable-linger $USER</code><button type="button" class="copy">Kopieren</button></div><p>Fertig. Die Handy-Fernbedienung liegt unter <code>http://sonospi.local:8080</code>.</p></li>
+      </ol>
+    </div>
+
+    <div class="panel-grid" role="tabpanel" id="panel-server" aria-labelledby="tab-server" hidden>
+      <div class="panel-intro">
+        <h3>Auf einem vorhandenen Linux-Rechner</h3>
+        <p>Ein Heimserver, Mini-PC oder NAS mit Linux-Zugang, der ohnehin läuft, kann die Brücke nebenbei übernehmen. Sie braucht kaum Leistung. Wie beim Pi gibt es Brücke, Handy-Fernbedienung und Fernseher-Seite.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary dl-linux" href="sonos-tool-linux.tar.gz" download data-kind="linux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m6.5 10 5.5 5.5L17.5 10"/><path d="M5 20h14"/></svg><span>Paket für Linux laden</span><small class="s-linux">120 KB</small></a>
+        </div>
+        <ul class="req">
+          <li><span><b>Debian 12, Ubuntu 24.04</b> oder neuer (Python 3.11+, systemd)</span></li>
+          <li><span>Prozessor <b>x86_64, ARM64 oder ARM</b>; die passende Brücke wird automatisch geladen</span></li>
+          <li><span>Muss <b>im selben Netz</b> wie der Sonos hängen. In Docker oder einer VM nur mit Netzwerk-Modus „host“ bzw. „Bridge“, sonst findet AirPlay ihn nicht.</span></li>
+        </ul>
+      </div>
+      <ol class="steps">
+        <li><h3>Voraussetzungen</h3><div class="cmd"><code>sudo apt install -y python3 python3-venv curl</code><button type="button" class="copy">Kopieren</button></div></li>
+        <li><h3>Als normaler Benutzer installieren</h3><p>Nicht als root. Die Dienste laufen als Benutzer-Dienste von systemd.</p><div class="cmd"><code class="oneliner">curl -fsSL …/sonos-tool-linux.tar.gz | tar xz &amp;&amp; ./sonos-tool/install.sh</code><button type="button" class="copy">Kopieren</button></div></li>
+        <li><h3>Autostart ohne Anmeldung</h3><div class="cmd"><code>sudo loginctl enable-linger $USER</code><button type="button" class="copy">Kopieren</button></div><p>Prüfen mit <code>~/.local/bin/sonos doctor</code>. Aktualisieren: denselben Befehl noch einmal ausführen, die Einstellungen bleiben.</p></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="spenden" class="donate">
+  <div class="wrap donate-grid">
+    <div class="section-head" style="margin:0">
+      <p class="eyebrow">Spenden</p>
+      <h2>Dein Sonos läuft wieder. Der Entwickler läuft auf Kaffee.</h2>
+      <p class="lead">Das Tool ist ein Hobbyprojekt, kostenlos und ohne Werbung, und das bleibt so. Wenn es deinem Lautsprecher ein zweites Leben schenkt und dir den Neukauf erspart, freue ich mich über eine kleine Spende. Jeder Kaffee hilft.</p>
+    </div>
+    <div class="jar">
+      <div class="amounts" role="group" aria-label="Betrag wählen">
+        <button class="amount" type="button" data-eur="3" aria-pressed="false">3&nbsp;€<small>ein Kaffee</small></button>
+        <button class="amount" type="button" data-eur="5" aria-pressed="true">5&nbsp;€<small>ein großer</small></button>
+        <button class="amount" type="button" data-eur="10" aria-pressed="false">10&nbsp;€<small>mit Kuchen</small></button>
+        <button class="amount" type="button" data-eur="" aria-pressed="false">frei<small>du entscheidest</small></button>
+      </div>
+      <div class="pay"></div>
+      <p class="jar-note">Spenden sind freiwillig und keine Bezahlung. Du bekommst dafür nichts außer meinem Dank, und das Tool funktioniert genauso ohne.</p>
+    </div>
+  </div>
+</section>
+
+<section id="passt">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Passt das zu dir?</p>
+      <h2>Ehrlich gesagt: nicht für alle.</h2>
+    </div>
+    <div class="fit">
+      <div class="yes">
+        <h3>Gut geeignet, wenn</h3>
+        <ul>
+          <li><span><b>dein Sonos kein AirPlay kann</b> und du ihn nicht ersetzen willst.</span></li>
+          <li><span><b>ein Mac, Pi oder Server dauernd läuft</b>, der die Brücke übernimmt.</span></li>
+          <li><span><b>du Musik hörst:</b> Apple Music, Podcasts, Radio-Apps, YouTube Music.</span></li>
+          <li><span><b>du die Sonos-App nicht ständig öffnen willst</b>, nur um lauter zu machen.</span></li>
+        </ul>
+      </div>
+      <div class="no">
+        <h3>Eher nicht, wenn</h3>
+        <ul>
+          <li><span><b>du Videos schauen willst.</b> Der Ton kommt etwa 1,5 Sekunden nach dem Bild.</span></li>
+          <li><span><b>kein Rechner dauerhaft läuft.</b> Ist die Brücke aus, verschwindet der Lautsprecher aus der AirPlay-Liste.</span></li>
+          <li><span><b>dein Sonos AirPlay 2 schon kann.</b> Dann verbindet das iPhone direkt und schneller.</span></li>
+          <li><span><b>du nur Spotify nutzt.</b> Spotify Connect spielt ohnehin direkt auf dem Sonos.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="fragen">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Fragen</p>
+      <h2>Häufig gefragt.</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>Ich habe mehrere alte Sonos. Geht das?</summary>
+        <div class="answer"><p>Die Brücke macht aus jedem Sonos im Netz ein eigenes AirPlay-Ziel, zum Beispiel „Küche (AirPlay)“ und „Bad (AirPlay)“. Menüleiste, Fernbedienung und Startlautstärke sind derzeit auf einen Lautsprecher ausgelegt, den du in den Einstellungen wählst. Ist er gruppiert, steuern sie die ganze Gruppe.</p></div>
+      </details>
+      <details>
+        <summary>Mac, Raspberry Pi oder Server – was ist besser?</summary>
+        <div class="answer"><p>Der Mac ist am schnellsten eingerichtet und bringt das Menüleisten-Fenster mit. Er muss aber laufen, damit AirPlay geht. Ein Pi oder Server läuft ohnehin durch. Beides zusammen geht auch: Auf dem Mac einmal <code>sonos bridge remote sonospi.local</code> eingeben. Dann zeigt die Menüleiste, ob die Brücke auf dem Pi läuft, und schaltet sie dort ein und aus.</p></div>
+      </details>
+      <details>
+        <summary>Und von Windows oder Android aus?</summary>
+        <div class="answer"><p>Die Brücke spricht AirPlay. Unter Windows schickt ein AirPlay-Sender wie TuneBlade den PC-Ton an die Brücke. Unter Android geht es am besten mit Spotify Connect oder einer DLNA-App wie BubbleUPnP, die direkt auf den Sonos spielt. Die Fernbedienungs-Seite öffnet sich in jedem Browser im WLAN.</p></div>
+      </details>
+      <details>
+        <summary>Ist das sicher?</summary>
+        <div class="answer">
+          <p>Die Fernbedienung antwortet nur Geräten aus dem Heimnetz und ist aus dem Internet nicht erreichbar, solange du im Router keine Portweiterleitung einrichtest. Sie ist gegen fremde Webseiten (DNS-Rebinding, CSRF) und gegen Überlastung abgesichert. Ein Passwort gibt es nicht: Wer in deinem WLAN ist, kann Lautstärke und Klang ändern und AirPlay ausschalten, genau wie mit der Sonos-App.</p>
+          <p>AirConnect wird bei der Installation direkt von GitHub geladen und per Prüfsumme kontrolliert.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Was passiert mit meiner Sonos-App?</summary>
+        <div class="answer"><p>Nichts. Sie funktioniert weiter wie vorher, egal ob S1 oder S2. Firmware-Updates und Trueplay laufen weiterhin nur über die Sonos-App.</p></div>
+      </details>
+      <details>
+        <summary>Wie werde ich es wieder los?</summary>
+        <div class="answer"><p>Auf dem Mac „Sonos-Tool deinstallieren“ aus dem Image öffnen. Auf Linux <code>./sonos-tool/uninstall.sh</code> ausführen. Beides entfernt Dienste, Autostart, Programm und Logs; auf Wunsch auch die Einstellungen.</p></div>
+      </details>
+      <details>
+        <summary>Kostet das wirklich nichts?</summary>
+        <div class="answer"><p>Ja. Keine Testphase, kein Konto, keine Werbung, keine Daten, die irgendwohin gehen. Spenden sind willkommen, aber freiwillig.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <p><b>Sonos-Tool</b> ist ein privates, inoffizielles Projekt und steht in keiner Verbindung zu Sonos, Inc. „Sonos“, „Play:1“ und die anderen Modellnamen sind Marken von Sonos, Inc.; AirPlay ist eine Marke von Apple Inc.</p>
+      <p>Die AirPlay-Brücke ist <a href="https://github.com/philippe44/AirConnect" rel="noopener">AirConnect</a> von philippe44, die Sonos-Steuerung nutzt <a href="https://github.com/SoCo/SoCo" rel="noopener">SoCo</a>. Danke an beide Projekte.</p>
+      <p>Sonos-Tool ist quelloffen (MIT-Lizenz).</p>
+      <p class="gh-line" hidden>Quellcode und Fehlermeldungen: <a class="gh-link" href="#">GitHub</a></p>
+      <p id="kontakt-line" hidden>Rückmeldung? <span id="kontakt"></span></p>
+    </div>
+    <div id="impressum-box" hidden>
+      <p><b>Impressum</b></p>
+      <p id="impressum"></p>
+    </div>
+  </div>
+</footer>
+
+<dialog class="thanks" id="thanks" aria-labelledby="thanks-title">
+  <button class="x" type="button" data-close aria-label="Schließen">×</button>
+  <p class="eyebrow">Download läuft</p>
+  <h2 id="thanks-title">Danke fürs Laden!</h2>
+  <p class="next" id="thanks-next"></p>
+  <p class="ask">Das Tool bleibt kostenlos. Wenn es deinem Sonos ein zweites Leben schenkt, freue ich mich über einen Kaffee.</p>
+  <div class="jar">
+      <div class="amounts" role="group" aria-label="Betrag wählen">
+        <button class="amount" type="button" data-eur="3" aria-pressed="false">3&nbsp;€<small>ein Kaffee</small></button>
+        <button class="amount" type="button" data-eur="5" aria-pressed="true">5&nbsp;€<small>ein großer</small></button>
+        <button class="amount" type="button" data-eur="10" aria-pressed="false">10&nbsp;€<small>mit Kuchen</small></button>
+        <button class="amount" type="button" data-eur="" aria-pressed="false">frei<small>du entscheidest</small></button>
+      </div>
+    <div class="pay"></div>
+  </div>
+  <button class="later" type="button" data-close>Nein danke, vielleicht später</button>
+</dialog>
+
+<script>
+/* ===== Seite: Downloads, Tabs, Kopieren, Spenden ===== */
+(function () {
+  var S = window.SITE || {};
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  $$(".dl-mac").forEach(function (a) { a.href = S.mac; });
+  $$(".dl-linux").forEach(function (a) { a.href = S.linux; });
+  $$(".v-all").forEach(function (e) { e.textContent = "Version " + S.version + " · Mac, Pi und Linux"; });
+  $$(".s-mac").forEach(function (e) { e.textContent = S.macSize; });
+  $$(".s-linux").forEach(function (e) { e.textContent = S.linuxSize; });
+
+  // Befehl mit der echten Adresse dieser Seite
+  var linuxUrl = S.linux;
+  try { linuxUrl = new URL(S.linux, location.href).href; } catch (e) {}
+  $$(".oneliner").forEach(function (c) { c.textContent = "curl -fsSL " + linuxUrl + " | tar xz && ./sonos-tool/install.sh"; });
+
+  // GitHub: eingetragen oder auf name.github.io/repo automatisch erkannt
+  var repo = S.github;
+  if (!repo && /\.github\.io$/.test(location.hostname)) {
+    var first = location.pathname.split("/").filter(Boolean)[0];
+    if (first) repo = location.hostname.split(".")[0] + "/" + first;
+  }
+  if (repo) {
+    $$(".gh-link").forEach(function (a) { a.href = "https://github.com/" + repo; a.hidden = false; });
+    $$(".gh-line").forEach(function (p) { p.hidden = false; });
+  }
+
+  // Tabs
+  function showTab(name) {
+    $$(".tab").forEach(function (t) {
+      var on = t.dataset.tab === name;
+      t.setAttribute("aria-selected", String(on));
+      $("#" + t.getAttribute("aria-controls")).hidden = !on;
+    });
+  }
+  $$(".tab").forEach(function (t) {
+    t.addEventListener("click", function () { showTab(t.dataset.tab); });
+    t.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      var tabs = $$(".tab"), i = tabs.indexOf(t) + (e.key === "ArrowRight" ? 1 : -1);
+      var n = tabs[(i + tabs.length) % tabs.length]; n.focus(); showTab(n.dataset.tab);
+    });
+  });
+  $$('a[data-tab]').forEach(function (a) { a.addEventListener("click", function () { showTab(a.dataset.tab); }); });
+
+  // Kopieren
+  $$(".copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var code = b.previousElementSibling, text = code.textContent;
+      function done(ok) { b.textContent = ok ? "Kopiert" : "Markiert"; setTimeout(function () { b.textContent = "Kopieren"; }, 1600); }
+      function select() { var r = document.createRange(); r.selectNodeContents(code); var s = getSelection(); s.removeAllRanges(); s.addRange(r); done(false); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, select);
+      else select();
+    });
+  });
+
+  // Spenden: gleiche Logik im Abschnitt „Spenden“ und im Fenster nach dem Download
+  var heart = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';
+  var cup = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3.5v2M12 3.5v2"/></svg>';
+  function setupJar(jar) {
+    var amount = "5", pay = $(".pay", jar);
+    function render() {
+      var out = [];
+      if (S.paypal) out.push('<a class="btn btn-warm" target="_blank" rel="noopener" href="https://paypal.me/' + encodeURIComponent(S.paypal) + (amount ? "/" + amount + "EUR" : "") + '">' + heart + "<span>" + (amount ? amount + "\u00a0€ per PayPal" : "Per PayPal spenden") + "</span></a>");
+      if (S.kofi) out.push('<a class="btn ' + (S.paypal ? "btn-ghost" : "btn-warm") + '" target="_blank" rel="noopener" href="https://ko-fi.com/' + encodeURIComponent(S.kofi) + '">' + cup + "<span>Über Ko-fi spenden</span></a>");
+      if (S.sponsors) out.push('<a class="btn btn-ghost" target="_blank" rel="noopener" href="https://github.com/sponsors/' + encodeURIComponent(S.sponsors) + '">' + heart + "<span>GitHub Sponsors</span></a>");
+      if (!out.length) out.push('<p class="unset">Noch kein Spendenlink eingetragen. In index.html oben bei window.SITE paypal, kofi oder sponsors ausfüllen.</p>');
+      pay.innerHTML = out.join("");
+    }
+    $$(".amounts", jar).forEach(function (a) { a.hidden = !S.paypal; });
+    $$(".amount", jar).forEach(function (b) {
+      b.addEventListener("click", function () {
+        $$(".amount", jar).forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+        amount = b.dataset.eur; render();
+      });
+    });
+    render();
+  }
+  $$(".jar").forEach(setupJar);
+  var direct = S.kofi ? "https://ko-fi.com/" + encodeURIComponent(S.kofi) : (S.paypal ? "https://paypal.me/" + encodeURIComponent(S.paypal) : "");
+  if (direct) $$(".donate-top").forEach(function (a) { a.href = direct; a.target = "_blank"; a.rel = "noopener"; });
+
+  // Nach dem Download: Danke, nächster Schritt, Spendenbitte
+  var thanks = $("#thanks");
+  var NEXT = {
+    mac: "<b>Nächster Schritt:</b> <code>Sonos-Tool.dmg</code> öffnen und „Sonos-Tool installieren“ doppelklicken. Python 3.11 oder neuer muss schon installiert sein.",
+    linux: "<b>Nächster Schritt:</b> Paket auf den Pi oder Server bringen, entpacken und <code>./sonos-tool/install.sh</code> starten. Noch einfacher geht es mit dem Befehl aus der Anleitung."
+  };
+  function showThanks(kind) {
+    $("#thanks-next").innerHTML = NEXT[kind] || NEXT.mac;
+    if (thanks.showModal) { if (!thanks.open) thanks.showModal(); } else { thanks.setAttribute("open", ""); }
+  }
+  function closeThanks() { if (thanks.close) thanks.close(); else thanks.removeAttribute("open"); }
+  $$("a[data-kind]").forEach(function (a) {
+    a.addEventListener("click", function () { setTimeout(function () { showThanks(a.dataset.kind); }, 350); });
+  });
+  $$("[data-close]", thanks).forEach(function (b) { b.addEventListener("click", closeThanks); });
+  thanks.addEventListener("click", function (e) { if (e.target === thanks) closeThanks(); });   // Klick daneben
+
+  if (S.kontakt) {
+    var k = $("#kontakt");
+    if (/^https?:\/\//.test(S.kontakt)) { var a = document.createElement("a"); a.href = S.kontakt; a.rel = "noopener"; a.textContent = S.kontakt; k.appendChild(a); }
+    else k.textContent = S.kontakt;
+    $("#kontakt-line").hidden = false;
+  }
+  if (S.impressum) { $("#impressum").textContent = S.impressum; $("#impressum-box").hidden = false; }
+
+  // Uhren in Menüleiste und iPhone
+  function tick() {
+    var d = new Date(), hm = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    $("#clock").textContent = d.toLocaleDateString("de-DE", { weekday: "short" }) + " " + hm;
+    $("#phone-clock").textContent = hm;
+  }
+  tick(); setInterval(tick, 20000);
+})();
+</script>
+<script src="demo/menubar.js"></script>
+</body>
+</html>

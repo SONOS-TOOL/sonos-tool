@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sonos</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sonos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ECECEE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#232326" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<style>
+  /* Gestaltet wie das Fenster in der Mac-Menüleiste (popover_ui.py): System-Farben,
+     Farbschleier aus dem Cover, monochrome Regler, feine Trennlinien. */
+  :root {
+    --bg: #ECECEE;
+    --text: rgba(0, 0, 0, .86);
+    --text-2: rgba(0, 0, 0, .52);
+    --text-3: rgba(0, 0, 0, .3);
+    --fill-4: rgba(0, 0, 0, .09);
+    --sep: rgba(0, 0, 0, .1);
+    --ctl: rgba(0, 0, 0, .06);
+    --ctl-active: rgba(0, 0, 0, .13);
+    --knob: #FFFFFF;
+    --ok: #2F9E5B;
+    --warn: #D9480F;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #232326;
+      --text: rgba(255, 255, 255, .9);
+      --text-2: rgba(255, 255, 255, .56);
+      --text-3: rgba(255, 255, 255, .3);
+      --fill-4: rgba(255, 255, 255, .1);
+      --sep: rgba(255, 255, 255, .12);
+      --ctl: rgba(255, 255, 255, .1);
+      --ctl-active: rgba(255, 255, 255, .18);
+      --knob: #F5F5F7;
+      --ok: #4CD07D;
+      --warn: #FF8A5C;
+    }
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+  }
+
+  /* Farbschleier aus dem Cover (wie der Verlauf im Mac-Fenster), weich überblendet */
+  .backdrop { position: fixed; inset: -25%; z-index: 0; pointer-events: none; opacity: 0;
+    background: center / cover no-repeat; filter: blur(70px) saturate(1.6); transition: opacity .8s ease; }
+  .backdrop.on { opacity: .5; }
+  @media (prefers-color-scheme: dark) { .backdrop.on { opacity: .45; } }
+
+  main {
+    position: relative; z-index: 1;
+    max-width: 460px; margin: 0 auto; min-height: 100%;
+    padding: calc(env(safe-area-inset-top) + 18px) 22px calc(env(safe-area-inset-bottom) + 20px);
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  header { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-3); flex: none; }
+  .dot.on { background: var(--text); }
+  .dot.err { background: var(--warn); }
+  .head { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head .state { font-weight: 600; }
+
+  .now { display: flex; gap: 16px; align-items: center; }
+  .art { flex: 0 0 96px; height: 96px; border-radius: 14px; background: var(--fill-4); overflow: hidden;
+         display: grid; place-items: center; color: var(--text-2); box-shadow: 0 6px 18px rgba(0, 0, 0, .14); }
+  .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .art svg { width: 38px; height: 38px; }
+  .meta { min-width: 0; display: grid; gap: 3px; }
+  .title { font-size: 20px; font-weight: 600; margin: 0; overflow: hidden; text-overflow: ellipsis;
+           display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .artist { color: var(--text-2); font-size: 16px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .source { color: var(--text-3); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  button {
+    font: inherit; color: var(--text); background: transparent; border: 0; padding: 0;
+    display: grid; place-items: center; cursor: pointer;
+    transition: transform .1s ease, opacity .15s ease, background-color .15s ease;
+  }
+  button:active { transform: scale(.9); opacity: .6; }
+  button:disabled { opacity: .3; }
+  button:focus-visible { outline: 3px solid var(--text-2); outline-offset: 2px; border-radius: 12px; }
+
+  /* Wiedergabe: nur Symbole, wie im Mac-Fenster */
+  .transport { display: flex; justify-content: center; align-items: center; gap: 22px; }
+  .transport button { width: 76px; height: 68px; border-radius: 18px; }
+  .transport button svg { width: 38px; height: 28px; }
+  .transport .play svg { width: 46px; height: 46px; }
+
+  .sep { height: 1px; background: var(--sep); }
+
+  /* Lautstärke: schmaler Regler mit weißem Pillen-Knopf */
+  .volume { display: grid; gap: 14px; }
+  .vol-row { display: flex; align-items: center; gap: 12px; }
+  .vol-row > svg { width: 20px; height: 20px; color: var(--text-2); flex: none; }
+  .vol-value { min-width: 44px; text-align: right; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .vol-value.muted { color: var(--text-2); text-decoration: line-through; text-decoration-thickness: 2px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 44px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+    background: linear-gradient(to right, var(--text) var(--fill, 0%), var(--fill-4) var(--fill, 0%)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 22px; margin-top: -8px; border-radius: 11px;
+    background: var(--knob); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .28); }
+  input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--fill-4); }
+  input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--text); }
+  input[type=range]::-moz-range-thumb { width: 34px; height: 22px; border: 0; border-radius: 11px; background: var(--knob); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .2), 0 2px 6px rgba(0, 0, 0, .28); }
+  /* Monochromer Schalter wie im Mac-Fenster */
+  .switch { position: relative; width: 51px; height: 31px; border-radius: 16px; background: var(--text-3); flex: none; transition: background .2s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .2s ease; }
+  .switch[aria-checked="true"] { background: var(--text); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .switch:active { transform: none; opacity: .8; }
+  .switch.busy { opacity: .5; }
+  header .ap { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 15px; }
+
+  /* Klang */
+  .sound { display: grid; gap: 6px; }
+  .label { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
+  .eq-row { display: grid; grid-template-columns: 58px 1fr 40px; align-items: center; gap: 10px; }
+  .eq-row .name { color: var(--text-2); font-size: 15px; }
+  .eq-row .val { text-align: right; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .slider { position: relative; min-width: 0; display: flex; }
+  .ticks { position: absolute; left: 17px; right: 17px; bottom: 4px; display: flex; justify-content: space-between; pointer-events: none; }
+  .ticks i { width: 3px; height: 3px; border-radius: 50%; background: var(--text-3); }
+  .sound-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .sound-row .name { color: var(--text-2); font-size: 15px; }
+  .picker { position: relative; margin-left: auto; flex: 0 1 190px; min-width: 0; }
+  .picker select { -webkit-appearance: none; appearance: none; width: 100%; height: 40px; border: 0; border-radius: 10px; padding: 0 34px 0 14px;
+    background: var(--ctl); color: var(--text); font: 500 16px/40px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  .picker svg { position: absolute; right: 13px; top: 13px; width: 9px; height: 14px; pointer-events: none; color: var(--text-2); }
+
+  .hint { color: var(--text-2); font-size: 13px; text-align: center; min-height: 1em; margin: -8px 0 0; }
+
+  .vol-buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .vol-buttons button { height: 44px; border-radius: 12px; background: var(--ctl); }
+  .vol-buttons button:active { background: var(--ctl-active); opacity: 1; transform: scale(.96); }
+  .vol-buttons svg { width: 24px; height: 24px; }
+  .mute.active { background: var(--warn); color: #FFFFFF; }
+
+  .error { display: none; border: 1px solid var(--warn); border-radius: 14px; padding: 14px 16px; background: var(--ctl); }
+  .error.show { display: block; }
+  .error strong { display: block; color: var(--warn); margin-bottom: 4px; }
+  .error p { margin: 0 0 10px; color: var(--text-2); font-size: 15px; }
+  .error button { height: 46px; width: 100%; border-radius: 12px; font-weight: 600; background: var(--ctl); }
+  footer { margin-top: auto; text-align: center; color: var(--text-3); font-size: 12px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="backdrop" id="bg0" aria-hidden="true"></div>
+<div class="backdrop" id="bg1" aria-hidden="true"></div>
+<main>
+  <header aria-live="polite">
+    <span class="dot" id="dot"></span>
+    <h1 class="head"><span id="room">Sonos</span> · <span class="state" id="state">verbinde …</span></h1>
+    <span class="ap" id="ap" hidden>AirPlay <button class="switch" id="bridge" type="button" role="switch" aria-checked="false" aria-label="AirPlay-Brücke"></button></span>
+  </header>
+
+  <section class="error" id="error" role="alert">
+    <strong id="error-title">Keine Verbindung</strong>
+    <p id="error-hint"></p>
+    <button id="retry" type="button">Erneut versuchen</button>
+  </section>
+
+  <section class="now" aria-label="Aktueller Titel">
+    <div class="art" id="art">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 2h10a2.5 2.5 0 0 1 2.5 2.5v15A2.5 2.5 0 0 1 17 22H7a2.5 2.5 0 0 1-2.5-2.5v-15A2.5 2.5 0 0 1 7 2zm5 3.2a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm0 5.3a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8z"/></svg>
+    </div>
+    <div class="meta">
+      <p class="title" id="title">–</p>
+      <p class="artist" id="artist">&nbsp;</p>
+      <span class="source" id="source">–</span>
+    </div>
+  </section>
+
+  <section class="transport" aria-label="Wiedergabe">
+    <button id="prev" type="button" aria-label="Vorheriger Titel">
+      <svg viewBox="0 0 22 15" fill="currentColor" aria-hidden="true"><path d="M10.4 1.2v12.6L1.2 7.5zM20.8 1.2v12.6l-9.2-6.3z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+    </button>
+    <button id="toggle" class="play" type="button" aria-label="Abspielen">
+      <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3.6v16.8c0 .9 1 1.5 1.8 1l13-8.4c.7-.5.7-1.5 0-2l-13-8.4C8 2.1 7 2.7 7 3.6z"/></svg>
+      <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg>
+    </button>
+    <button id="next" type="button" aria-label="Nächster Titel">
+      <svg viewBox="0 0 22 15" fill="currentColor" aria-hidden="true"><path d="M1.2 1.2v12.6l9.2-6.3zM11.6 1.2v12.6l9.2-6.3z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+    </button>
+  </section>
+
+  <div class="sep"></div>
+
+  <section class="volume" aria-label="Lautstärke">
+    <div class="vol-row">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.5 5.7h2.4L8.6 2.6v10.8L4.9 10.3H2.5a.7.7 0 0 1-.7-.7V6.4a.7.7 0 0 1 .7-.7z"/></svg>
+      <label class="sr" for="vol">Lautstärke</label>
+      <input id="vol" type="range" min="0" max="100" step="1" value="0">
+      <span class="vol-value" id="vol-value">–</span>
+    </div>
+    <div class="vol-buttons">
+      <button id="down" type="button" aria-label="Leiser">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>
+      <button id="mute" class="mute" type="button" aria-label="Stumm schalten" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="mute-x" d="M17 9l4 6M21 9l-4 6" hidden/><path id="mute-wave" d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
+      </button>
+      <button id="up" type="button" aria-label="Lauter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <div class="sep" id="sound-sep" hidden></div>
+
+  <section class="sound" id="sound" aria-label="Klang" hidden>
+    <p class="label">Klang</p>
+    <div class="eq-row">
+      <label class="name" for="bass">Bass</label>
+      <div class="slider"><input id="bass" class="eq" type="range" min="-10" max="10" step="1" value="0"><div class="ticks" aria-hidden="true"></div></div>
+      <span class="val" id="bass-v">0</span>
+    </div>
+    <div class="eq-row">
+      <label class="name" for="treble">Höhen</label>
+      <div class="slider"><input id="treble" class="eq" type="range" min="-10" max="10" step="1" value="0"><div class="ticks" aria-hidden="true"></div></div>
+      <span class="val" id="treble-v">0</span>
+    </div>
+    <div class="sound-row">
+      <span class="name">Loudness</span>
+      <button class="switch" id="loudness" type="button" role="switch" aria-checked="false" aria-label="Loudness"></button>
+      <div class="picker">
+        <select id="preset" aria-label="Klang-Preset">
+          <option value="neutral">Neutral</option><option value="rock">Rock</option><option value="pop">Pop</option>
+          <option value="hiphop">Hip-Hop</option><option value="elektronisch">Elektronisch</option><option value="jazz">Jazz</option>
+          <option value="klassik">Klassik</option><option value="akustik">Akustik</option><option value="sprache">Sprache / Podcast</option>
+          <option value="bassboost">Bass-Boost</option><option value="custom" disabled>Benutzerdefiniert</option>
+        </select>
+        <svg viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5 4.5 1.5 8 5M1 9l3.5 3.5L8 9"/></svg>
+      </div>
+    </div>
+  </section>
+
+  <p class="hint" id="hint" aria-live="polite"></p>
+
+  <footer id="footer">Nur im lokalen Netz erreichbar</footer>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  // `el.hidden = …` wirkt bei SVG-Elementen nicht – daher das Attribut setzen
+  const show = (id, visible) => $(id).toggleAttribute("hidden", !visible);
+  const PLACEHOLDER = $("art").innerHTML;
+  let state = null;          // letzte Antwort vom Server
+  let step = 5;
+  let maxVol = 100;
+  let dragging = false;      // Nutzer zieht gerade am Regler
+  let pollTimer = null;
+  let busy = 0;
+  let backdropUrl = null, backdropFront = 0;
+  let extras = {};           // Klang und Brücke aus der letzten Antwort
+  let eqHold = 0;            // Zeitpunkt, bis zu dem eigene Klang-Änderungen Vorrang haben
+  // wie EQ_PRESETS in speaker.py
+  const PRESETS = { neutral: [0, 0], rock: [4, 3], pop: [2, 3], hiphop: [6, 1], elektronisch: [5, 4],
+    jazz: [1, 3], klassik: [0, 2], akustik: [1, 1], sprache: [-3, 3], bassboost: [8, 0] };
+  document.querySelectorAll(".ticks").forEach((t) => { t.innerHTML = "<i></i>".repeat(21); });
+  const signed = (v) => (v > 0 ? "+" + v : String(v));
+  const presetFor = (b, t) => Object.keys(PRESETS).find((k) => PRESETS[k][0] === b && PRESETS[k][1] === t) || "custom";
+  function eqFill(el) { el.style.setProperty("--fill", ((el.value - el.min) / (el.max - el.min) * 100) + "%"); }
+  let hintTimer = null;
+  function hint(text) {
+    $("hint").textContent = text;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { $("hint").textContent = ""; }, 5000);
+  }
+
+  async function api(path, body) {
+    const opts = body === undefined
+      ? { cache: "no-store" }
+      : { method: "POST", headers: { "Content-Type": "application/json", "X-Sonos-Tool": "1" },
+          body: JSON.stringify(body) };
+    let res;
+    try {
+      res = await fetch("/api/" + path, opts);
+    } catch (e) {
+      throw { error: "Mac nicht erreichbar", hint: "Läuft die Web-Oberfläche auf dem Mac (sonos web status)? Ist das iPhone im selben WLAN?" };
+    }
+    const data = await res.json().catch(() => ({ ok: false, error: "Ungültige Antwort vom Mac" }));
+    if (!data.ok) throw data;
+    return data;
+  }
+
+  function showError(err) {
+    $("error-title").textContent = err.error || "Fehler";
+    $("error-hint").textContent = err.hint || "";
+    $("error").classList.add("show");
+    $("dot").className = "dot err";
+    $("state").textContent = "Fehler";
+  }
+
+  function clearError() { $("error").classList.remove("show"); }
+
+  function setFill(v) {
+    $("vol").style.setProperty("--fill", v + "%");
+  }
+
+  // Hintergrund: Cover stark weichgezeichnet, neues Cover blendet über das alte
+  function setBackdrop(url) {
+    if (url === backdropUrl) return;
+    backdropUrl = url;
+    const layers = [$("bg0"), $("bg1")];
+    const next = layers[1 - backdropFront], old = layers[backdropFront];
+    if (url) {
+      next.style.backgroundImage = "url(" + JSON.stringify(url) + ")";
+      next.classList.add("on");
+      old.classList.remove("on");
+      backdropFront = 1 - backdropFront;
+    } else {
+      layers.forEach((l) => l.classList.remove("on"));
+    }
+  }
+
+  function render(data) {
+    clearError();
+    state = data.status;
+    step = data.step;
+    maxVol = data.volume_max;
+    const s = state;
+    $("room").textContent = s.name;
+    document.title = s.name;
+    const playing = s.state === "PLAYING" || s.state === "TRANSITIONING";
+    $("dot").className = "dot" + (playing ? " on" : "");
+    $("state").textContent = s.state_label;
+    show("icon-play", !playing);
+    show("icon-pause", playing);
+    $("toggle").setAttribute("aria-label", playing ? "Pause" : "Abspielen");
+
+    $("title").textContent = s.title || (playing ? "Unbekannter Titel" : "Nichts wird gespielt");
+    $("artist").textContent = s.artist || (s.album ? s.album : " ");
+    $("source").textContent = s.source;
+    const art = $("art");
+    const img = art.querySelector("img");
+    if (s.album_art) {
+      if (!img || img.dataset.src !== s.album_art) {
+        const el = new Image();
+        el.alt = "";
+        el.dataset.src = s.album_art;
+        el.onload = () => { art.replaceChildren(el); };
+        el.src = s.album_art;
+      }
+    } else if (img) {
+      art.innerHTML = PLACEHOLDER;
+    }
+    setBackdrop(s.album_art || null);
+
+    $("prev").disabled = !s.can_skip;
+    $("next").disabled = !s.can_skip;
+
+    $("vol").max = maxVol;
+    if (!dragging) {
+      $("vol").value = s.volume;
+      setFill(Math.round(s.volume / maxVol * 100));
+    }
+    $("vol-value").textContent = s.volume;
+    $("vol-value").classList.toggle("muted", s.muted);
+    $("mute").classList.toggle("active", s.muted);
+    $("mute").setAttribute("aria-pressed", String(s.muted));
+    $("mute").setAttribute("aria-label", s.muted ? "Ton an" : "Stumm schalten");
+    show("mute-x", s.muted);
+    show("mute-wave", !s.muted);
+    $("up").disabled = s.volume >= maxVol;
+    $("down").disabled = s.volume <= 0;
+    $("footer").textContent = s.model + " · " + s.ip + " · nur im lokalen Netz";
+    renderExtras(data);
+  }
+
+  function renderExtras(data) {
+    extras = data;
+    // AirPlay-Brücke
+    const hasBridge = typeof data.bridge === "boolean";
+    $("ap").hidden = !hasBridge;
+    if (hasBridge && !$("bridge").classList.contains("busy")) $("bridge").setAttribute("aria-checked", String(data.bridge));
+    // Klang
+    const eq = data.eq;
+    $("sound").hidden = $("sound-sep").hidden = !eq;
+    if (eq && Date.now() > eqHold) {
+      for (const k of ["bass", "treble"]) {
+        $(k).value = eq[k]; eqFill($(k)); $(k + "-v").textContent = signed(eq[k]);
+      }
+      $("loudness").setAttribute("aria-checked", String(eq.loudness));
+      $("preset").value = presetFor(eq.bass, eq.treble);
+    }
+  }
+
+  async function refresh() {
+    if (busy) return;
+    try { render(await api("status")); }
+    catch (e) { showError(e); }
+  }
+
+  async function command(path, body = {}) {
+    busy++;
+    try { render(await api(path, body)); }
+    catch (e) { showError(e); }
+    finally { busy--; }
+  }
+
+  function startPolling() {
+    stopPolling();
+    refresh();
+    pollTimer = setInterval(refresh, 2500);
+  }
+  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+
+  // --- Bedienung ------------------------------------------------------------
+  $("toggle").addEventListener("click", () => {
+    if (state) {   // sofort umschalten, damit es sich flüssig anfühlt
+      const playing = state.state === "PLAYING";
+      show("icon-play", playing);
+      show("icon-pause", !playing);
+    }
+    command("toggle");
+  });
+  $("next").addEventListener("click", () => command("next"));
+  $("prev").addEventListener("click", () => command("prev"));
+  $("mute").addEventListener("click", () => command("mute"));
+  $("up").addEventListener("click", () => command("volume", { delta: step }));
+  $("down").addEventListener("click", () => command("volume", { delta: -step }));
+  $("retry").addEventListener("click", refresh);
+
+  // AirPlay-Brücke ein/aus (nur die Brücke – die Fernbedienung bleibt erreichbar)
+  $("bridge").addEventListener("click", async () => {
+    const b = $("bridge");
+    if (b.classList.contains("busy")) return;
+    const on = b.getAttribute("aria-checked") !== "true";
+    b.setAttribute("aria-checked", String(on));
+    b.classList.add("busy");
+    hint(on ? "AirPlay wird eingeschaltet …" : "AirPlay wird ausgeschaltet …");
+    try { render(await api("bridge", { on })); hint(on ? "AirPlay ist an." : "AirPlay ist aus. Der Lautsprecher verschwindet aus der AirPlay-Liste."); }
+    catch (e) { showError(e); }
+    finally { b.classList.remove("busy"); }
+  });
+
+  // Klang: Regler senden gedrosselt, Presets und Loudness sofort
+  for (const k of ["bass", "treble"]) {
+    const el = $(k);
+    let timer = null;
+    const send = () => { timer = null; command("eq", { [k]: Number(el.value) }); };
+    el.addEventListener("input", () => {
+      eqHold = Date.now() + 1500;
+      eqFill(el); $(k + "-v").textContent = signed(Number(el.value));
+      $("preset").value = presetFor(Number($("bass").value), Number($("treble").value));
+      if (!timer) timer = setTimeout(send, 200);
+    });
+    el.addEventListener("change", () => { eqHold = Date.now() + 1500; clearTimeout(timer); send(); });
+  }
+  $("preset").addEventListener("change", () => {
+    const key = $("preset").value, target = PRESETS[key];
+    if (!target) return;
+    eqHold = Date.now() + 1500;
+    ["bass", "treble"].forEach((k, i) => { $(k).value = target[i]; eqFill($(k)); $(k + "-v").textContent = signed(target[i]); });
+    command("preset", { key });
+  });
+  $("loudness").addEventListener("click", () => {
+    const on = $("loudness").getAttribute("aria-checked") !== "true";
+    $("loudness").setAttribute("aria-checked", String(on));
+    eqHold = Date.now() + 1500;
+    command("eq", { loudness: on });
+  });
+
+
+  // Regler: beim Ziehen gedrosselt senden, beim Loslassen den Endwert
+  let sendTimer = null, lastSent = null;
+  const vol = $("vol");
+  function sendVolume(final) {
+    const v = Number(vol.value);
+    if (v === lastSent && !final) return;
+    lastSent = v;
+    api("volume", { value: v }).then(render).catch(showError);
+  }
+  vol.addEventListener("input", () => {
+    dragging = true;
+    $("vol-value").textContent = vol.value;
+    setFill(Math.round(vol.value / maxVol * 100));
+    if (!sendTimer) sendTimer = setTimeout(() => { sendTimer = null; sendVolume(false); }, 180);
+  });
+  vol.addEventListener("change", () => {
+    clearTimeout(sendTimer); sendTimer = null;
+    sendVolume(true);
+    dragging = false;
+  });
+
+  // Nur abfragen, wenn die Seite sichtbar ist (spart Akku)
+  document.addEventListener("visibilitychange", () => document.hidden ? stopPolling() : startPolling());
+  window.addEventListener("pageshow", startPolling);
+  startPolling();
+})();
+</script>
+</body>
+</html>
